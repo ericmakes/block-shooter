@@ -807,7 +807,7 @@ function drawDraft() {
     ctx.restore();
   });
 }
-const R_PLAY = () => [W / 2 - 110, LB + Math.min(250, (H - LB) * 0.52), 220, 62];
+const R_PLAY = () => [W / 2 - 110, LB + clamp((H - LB) * 0.52, 232, 250), 220, 62];   // never over the how-to rows on short screens
 function drawMenu() {
   drawCabinet();
   const cy = LB + 20;
