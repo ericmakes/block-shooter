@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body style="margin:0;background:#888">
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const loader = new GLTFLoader();
+const load = url => new Promise((res, rej) => loader.load(encodeURI(url), res, undefined, rej));
+
+function flat(obj) {
+  obj.traverse(o => {
+    if (o.isMesh) {
+      const m = o.material;
+      const n = new THREE.MeshLambertMaterial({ map: m.map || null, color: m.color ? m.color.clone() : 0xffffff });
+      if (n.map) { n.map.magFilter = THREE.NearestFilter; n.map.minFilter = THREE.NearestFilter; n.map.generateMipmaps = false; n.map.needsUpdate = true; }
+      o.material = n;
+    }
+  });
+}
+
+window.inspect = async function (url) {
+  const g = await load(url);
+  const out = { anims: g.animations.map(a => [a.name, +a.duration.toFixed(3), a.tracks.map(t => t.name)]), nodes: [] };
+  g.scene.updateMatrixWorld(true);
+  g.scene.traverse(o => {
+    const b = new THREE.Box3().setFromObject(o);
+    out.nodes.push({ name: o.name, type: o.type, pos: o.position.toArray().map(v => +v.toFixed(3)), min: b.min.toArray().map(v => +v.toFixed(3)), max: b.max.toArray().map(v => +v.toFixed(3)) });
+  });
+  return out;
+};
+
+/* cfg: {size, char, yaw, pitch, span, cy, gun:{url,node,pos,rot,scale,muzzle}, light:{amb,key,dir}, frames:[{id, clips:[{name,t}]}] } */
+window.renderSet = async function (cfg) {
+  const W = cfg.size, H = cfg.size;
+  const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const L = cfg.light || {};
+  scene.add(new THREE.AmbientLight(0xffffff, L.amb ?? 1.9));
+  const key = new THREE.DirectionalLight(0xffffff, L.key ?? 1.9);
+  key.position.set(...(L.dir || [-0.5, 1.0, 0.9])); scene.add(key);
+  const span = cfg.span;
+  const cam = new THREE.OrthographicCamera(-span / 2, span / 2, span / 2, -span / 2, 0.1, 100);
+  const pitch = (cfg.pitch ?? 12) * Math.PI / 180;
+  const cy = cfg.cy ?? span / 2;
+  const cx = cfg.cx ?? 0; cam.position.set(cx, cy + Math.sin(pitch) * 20, Math.cos(pitch) * 20); cam.lookAt(cx, cy, 0);
+  const pivot = new THREE.Group(); scene.add(pivot);
+  pivot.rotation.y = (cfg.yaw ?? 60) * Math.PI / 180;
+  let root = null, clips = {}, mixers = [], gunObj = null, muzzle = null;
+  if (cfg.char) {
+    const g = await load(cfg.char); root = g.scene; flat(root); pivot.add(root);
+    for (const a of g.animations) clips[a.name] = a;
+  }
+  if (cfg.gun) {
+    const gg = await load(cfg.gun.url); gunObj = gg.scene; flat(gunObj);
+    const holder = new THREE.Group();
+    holder.position.set(...cfg.gun.pos); holder.rotation.set(...cfg.gun.rot.map(d => d * Math.PI / 180)); holder.scale.setScalar(cfg.gun.scale ?? 1);
+    holder.add(gunObj);
+    const parent = root ? root.getObjectByName(cfg.gun.node) : pivot;
+    parent.add(holder);
+    muzzle = new THREE.Object3D(); muzzle.position.set(...(cfg.gun.muzzle || [0, 0, 0])); holder.add(muzzle);
+  }
+  if (cfg.prop) {
+    const pg = await load(cfg.prop.url); const p = pg.scene; flat(p);
+    p.rotation.set(...(cfg.prop.rot || [0, 0, 0]).map(d => d * Math.PI / 180)); p.scale.setScalar(cfg.prop.scale ?? 1);
+    p.position.set(...(cfg.prop.pos || [0, 0, 0]));
+    pivot.add(p);
+  }
+  const out = [];
+  const proj = v => { const p = v.clone().project(cam); return [+((p.x + 1) / 2 * W).toFixed(2), +((1 - p.y) / 2 * H).toFixed(2)]; };
+  for (const f of (cfg.frames || [{ id: 'still', clips: [] }])) {
+    if (root) {
+      for (const cl of f.clips) {
+        const mx = new THREE.AnimationMixer(root);
+        const act = mx.clipAction(clips[cl.name]); act.play(); mx.setTime(Math.min(cl.t, clips[cl.name].duration - 1e-4));
+      }
+    }
+    if (root && f.arm) { const arm = root.getObjectByName(f.arm.node || 'arm-right'); if (f.arm.set != null) arm.rotation.set(f.arm.set * Math.PI / 180, 0, 0); else arm.rotateX((f.arm.tilt || 0) * Math.PI / 180); }
+    if (gunObj && f.gunRotX != null) gunObj.parent.rotation.x = f.gunRotX * Math.PI / 180;
+    scene.updateMatrixWorld(true);
+    renderer.render(scene, cam);
+    const meta = { id: f.id };
+    if (muzzle) meta.muzzle = proj(muzzle.getWorldPosition(new THREE.Vector3()));
+    meta.ground = proj(new THREE.Vector3(0, 0, 0));
+    if (root) { const h = root.getObjectByName('head'); if (h) meta.head = proj(new THREE.Box3().setFromObject(h).getCenter(new THREE.Vector3())); }
+    out.push({ meta, png: renderer.domElement.toDataURL('image/png') });
+    if (root) {
+      // reset pose for next frame
+      const mx = new THREE.AnimationMixer(root); const act = mx.clipAction(clips['static']); act.play(); mx.setTime(0);
+    }
+  }
+  renderer.dispose(); renderer.domElement.remove();
+  return out;
+};
+window.READY = true;
+</script></body></html>

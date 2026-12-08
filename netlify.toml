@@ -1,0 +1,8 @@
+# Static site: nothing to build, Netlify serves the site/ folder as it is.
+[build]
+  publish = "site"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"

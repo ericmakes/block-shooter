@@ -1,0 +1,922 @@
+{
+ "generated_by": "tools/build_assets.py",
+ "records": [
+  {
+   "asset": "hero_idle0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_idle1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_idle2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_idle3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_idle4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_idle5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_shoot0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_shoot1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_shoot2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_shoot3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_cheer0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_cheer1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_die0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_die1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_die2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "hero_die3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js (render/drive.js), sticker outline added"
+  },
+  {
+   "asset": "dart",
+   "source": "3D assets/Blaster Kit/Models/GLB format/dart",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "ic_dart",
+   "source": "3D assets/Blaster Kit/Models/GLB format/dart3q",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "ic_blaster",
+   "source": "3D assets/Blaster Kit/Models/GLB format/blaster",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "ic_clip",
+   "source": "3D assets/Blaster Kit/Models/GLB format/clip",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "ic_grenade",
+   "source": "3D assets/Blaster Kit/Models/GLB format/grenade",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "ic_crate",
+   "source": "3D assets/Blaster Kit/Models/GLB format/crate",
+   "pack": "Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "zw_walk0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk3",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk3.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk4",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk4.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk5",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk5.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk6",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk6.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_walk7",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk7.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_attack0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_attack1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_attack2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_hit",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_hit.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_fallDown",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_fallDown.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_down",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_down.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_cheer0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_cheer0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zw_cheer1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_cheer1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "zr_run0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_run0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_run1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_run1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_run2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_run2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_attack0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_attack1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_attack2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_hit",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_hit.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_fallDown",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_fallDown.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zr_down",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_down.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk3",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk3.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk4",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk4.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk5",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk5.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk6",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk6.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_walk7",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk7.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_attack0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_attack1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_attack2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_hit",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_hit.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_fallDown",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_fallDown.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zb_down",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_down.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_walk0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_walk2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_walk4",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk4.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_walk6",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_walk6.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_attack0",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack0.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_attack1",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack1.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_attack2",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_attack2.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_hit",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_hit.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_fallDown",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_fallDown.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "zk_down",
+   "source": "2D assets/Toon Characters/Zombie/PNG/Poses HD/character_zombie_down.png",
+   "pack": "Toon Characters",
+   "licence": "CC0-1.0",
+   "note": "clothing recoloured; sticker outline added"
+  },
+  {
+   "asset": "blk_blue",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_blue.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "blk_green",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_green.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "blk_red",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_red.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "blk_yellow",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_yellow.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "blk_purple",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_blue.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "recoloured from block_blue"
+  },
+  {
+   "asset": "blk_orange",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_yellow.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "recoloured from block_yellow"
+  },
+  {
+   "asset": "blk_pink",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_red.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "recoloured from block_red"
+  },
+  {
+   "asset": "blk_white",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_yellow.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "recoloured from block_yellow"
+  },
+  {
+   "asset": "blk_grey",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/block_blue.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "recoloured from block_blue"
+  },
+  {
+   "asset": "ic_bomb",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/bomb.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_fire",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/fireball.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_frost",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/gem_blue.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_heart",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/heart.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_hud_heart",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/hud_heart.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_coin",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/coin_gold.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_star",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/star.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_spring",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/spring.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "ic_weight",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/weight.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "fx_star",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/star.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "crown",
+   "source": "Claw Lab (gauntlet build) atlas",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "drawn for the earlier build"
+  },
+  {
+   "asset": "boom0",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion00.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom1",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion01.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom2",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion02.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom3",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion03.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom4",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion04.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom5",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion05.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom6",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion06.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom7",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion07.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "boom8",
+   "source": "2D assets/Explosion Pack/PNG/Regular explosion/regularExplosion08.png",
+   "pack": "Explosion Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "bg_lane.png",
+   "source": "Backgrounds/backgroundColorGrass; PNG/Retina: clouds, houses, trees, fence, bushes",
+   "pack": "Background Elements Remastered",
+   "licence": "CC0-1.0",
+   "note": "composited by tools/build_assets.py; path strip, verge and contact shadows drawn"
+  },
+  {
+   "asset": "fonts/lilita-one-latin-400-normal.woff2",
+   "source": "npm @fontsource/lilita-one",
+   "pack": "lilita-one",
+   "licence": "OFL-1.1",
+   "note": "Google Fonts family (OFL-1.1)"
+  },
+  {
+   "asset": "fonts/fredoka-latin-600-normal.woff2",
+   "source": "npm @fontsource/fredoka",
+   "pack": "fredoka",
+   "licence": "OFL-1.1",
+   "note": "Google Fonts family (OFL-1.1)"
+  },
+  {
+   "asset": "audio/drop.mp3",
+   "source": "Audio/Interface Sounds/Audio/drop_002.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/grab.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactSoft_medium_001.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/tick.mp3",
+   "source": "Audio/Interface Sounds/Audio/tick_002.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/hit.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactPunch_medium_001.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/hit2.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactPunch_medium_003.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/crit.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactPunch_heavy_002.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/boom.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactPlate_heavy_002.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/pour.mp3",
+   "source": "Audio/Casino Audio/Audio/chips-handle-3.ogg",
+   "pack": "Casino Audio",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/card.mp3",
+   "source": "Audio/Casino Audio/Audio/card-slide-3.ogg",
+   "pack": "Casino Audio",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/pick.mp3",
+   "source": "Audio/Interface Sounds/Audio/confirmation_001.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/ui.mp3",
+   "source": "Audio/Interface Sounds/Audio/click_002.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/deny.mp3",
+   "source": "Audio/Interface Sounds/Audio/error_006.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/shoot.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_throw.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/pop.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_disappear.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/coin.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_coin.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/star.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_gem.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/heal.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_magic.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/hurt.mp3",
+   "source": "2D assets/New Platformer Pack/Sounds/sfx_hurt.ogg",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/clear.mp3",
+   "source": "Audio/Music Jingles/Audio (Pizzicato)/jingles-pizzicato_00.ogg",
+   "pack": "Music Jingles",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/lose.mp3",
+   "source": "Audio/Music Jingles/Audio (Saxophone)/jingles-saxophone_06.ogg",
+   "pack": "Music Jingles",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/music.mp3",
+   "source": "Audio/Music Loops/Loops/Mishief Stroll.ogg",
+   "pack": "Music Loops",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/freeze.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactGlass_heavy_001.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/blast.mp3",
+   "source": "Audio/Sci-Fi Sounds/Audio/explosionCrunch_000.ogg",
+   "pack": "Sci-Fi Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/line.mp3",
+   "source": "Audio/Interface Sounds/Audio/confirmation_003.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/jam.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactWood_heavy_002.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/special.mp3",
+   "source": "Audio/Digital Audio/Audio/powerUp5.ogg",
+   "pack": "Digital Audio",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/rotate.mp3",
+   "source": "Audio/Interface Sounds/Audio/tick_001.ogg",
+   "pack": "Interface Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  },
+  {
+   "asset": "audio/bite.mp3",
+   "source": "Audio/Impact Sounds/Audio/impactPunch_heavy_000.ogg",
+   "pack": "Impact Sounds",
+   "licence": "CC0-1.0",
+   "note": "transcoded to MP3"
+  }
+ ]
+}
