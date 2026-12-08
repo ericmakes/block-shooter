@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Block Shooter</title>
-<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
+<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
 <link rel="icon" href="data:,">
 <style>
 @font-face{font-family:"Lilita One";src:url(assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -56,23 +56,23 @@ const PIECES = [
 ];
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0], [-1, -1], [1, -1]];
 const SPECIAL = [null, {id: 'bomb', icon: 'ic_bomb', name: 'BOMB', col: '#ffcf40'}, {id: 'fire', icon: 'ic_fire', name: 'FIREBALL', col: '#ff9a3c'}, {id: 'frost', icon: 'ic_frost', name: 'FREEZE', col: '#8fd8ff'}];
-const ROW_AMMO = [0, 10, 22, 36, 52];
+const ROW_AMMO = [0, 12, 26, 42, 60];
 const ROW_WORD = ['', '', 'DOUBLE!', 'TRIPLE!', 'QUAD!'];
 const WALK8 = ['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7'];
 const ZTYPE = {
-  w: {fam: 'zw', hp: 30, sp: 13, dmg: 5, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 1},
+  w: {fam: 'zw', hp: 30, sp: 13, dmg: 4, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 1},
   r: {fam: 'zr', hp: 20, sp: 29, dmg: 3, h: 54, coins: 1, walk: ['run0', 'run1', 'run2'], fps: 10, cost: 1},
-  b: {fam: 'zb', hp: 120, sp: 8.5, dmg: 12, h: 84, coins: 3, walk: WALK8, fps: 7, cost: 3},
-  k: {fam: 'zk', hp: 380, sp: 6.5, dmg: 18, h: 122, coins: 15, walk: ['walk0', 'walk2', 'walk4', 'walk6'], fps: 4, cost: 0, boss: true},
+  b: {fam: 'zb', hp: 120, sp: 8.5, dmg: 10, h: 84, coins: 3, walk: WALK8, fps: 7, cost: 3},
+  k: {fam: 'zk', hp: 380, sp: 6.5, dmg: 16, h: 122, coins: 15, walk: ['walk0', 'walk2', 'walk4', 'walk6'], fps: 4, cost: 0, boss: true},
 };
 const UPG = [
   {id: 'dmg', name: 'Sharp Darts', desc: 'Darts hit 25% harder', icon: 'ic_dart', max: 9, apply(r) { r.dmg *= 1.25; }},
   {id: 'rate', name: 'Quick Trigger', desc: 'Fire 20% faster', icon: 'ic_blaster', max: 6, apply(r) { r.rate /= 1.2; }},
-  {id: 'clip', name: 'Big Clip', desc: '+2 darts for every row, clip holds 10 more', icon: 'ic_clip', max: 6, apply(r) { r.clip += 2; r.cap += 10; }},
+  {id: 'clip', name: 'Big Clip', desc: '+2 darts for every row', icon: 'ic_clip', max: 6, apply(r) { r.clip += 2; }},
   {id: 'power', name: 'Big Bang', desc: 'Special ammo hits 40% harder', icon: 'ic_grenade', max: 6, apply(r) { r.power *= 1.4; }},
   {id: 'heal', name: 'Patch Up', desc: 'Heal 40 and +15 max health', icon: 'ic_heart', max: 99, apply(r) { r.maxHp += 15; r.hp = Math.min(r.maxHp, r.hp + 40); bump.hp = 1; }},
   {id: 'push', name: 'Spring Darts', desc: 'Darts knock zombies back', icon: 'ic_spring', max: 3, apply(r) { r.push += 1; }},
-  {id: 'crate', name: 'Supply Crate', desc: '+30 darts right now', icon: 'ic_crate', max: 99, apply(r) { r.ammo += 30; bump.ammo = 1; }},
+  {id: 'crate', name: 'Supply Crate', desc: '+30 darts for the next volley', icon: 'ic_crate', max: 99, apply(r) { r.ammo += 30; bump.ammo = 1; }},
   {id: 'lucky', name: 'Lucky Blocks', desc: 'Special blocks give one more shot', icon: 'ic_star', max: 2, apply(r) { r.lucky += 1; }},
 ];
 
@@ -169,8 +169,8 @@ function startRun() {
   layoutLocked = false; layout(); layoutLocked = true;
   zombies = []; shots = []; parts = []; floats = []; flyers = []; coinsFx = []; booms = []; debris = [];
   run = {
-    t: 0, wave: 0, hp: 100, maxHp: 100, ammo: 16, cap: 60, specials: [], coins: 0, kills: 0,
-    dmg: 10, rate: 0.34, clip: 0, power: 1, push: 0, lucky: 1, upg: {},
+    t: 0, wave: 0, hp: 100, maxHp: 100, ammo: 0, specials: [], coins: 0, kills: 0,
+    dmg: 10, rate: 0.11, clip: 0, power: 1, push: 0, lucky: 1, upg: {},
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
     spawnList: [], spawnT: 0, gap: 3, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
@@ -207,7 +207,9 @@ function spawnPiece() {
 }
 function grounded() { const p = run.piece; return p && !fits(p, p.rot, p.x, p.y + 1); }
 function nudgeLock() { if (grounded() && run.lockMoves < 12) { run.lockT = 0; run.lockMoves++; } }
-function canAct() { return scr === 'play' && ph !== 'draft' && !paused && run.piece && !run.clearing; }
+// Turn rule: while the blaster has anything to fire (darts, special ammo, ammo still flying up to it, shots in the air), the board waits.
+function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0; }
+function canAct() { return scr === 'play' && ph !== 'draft' && !paused && run.piece && !run.clearing && !volley(); }
 function tryMove(dx) {
   if (!canAct()) return false; const p = run.piece;
   if (!fits(p, p.rot, p.x + dx, p.y)) return false;
@@ -256,7 +258,7 @@ function finishClear() {
   if (n >= 2) floats.push({s: ROW_WORD[Math.min(4, n)], x: BX + COLS * CELL / 2, y: BY + top * CELL - 16, t: 0, life: 0.9, col: '#ffcf40', size: 22, rise: 26});
   // remove the rows
   for (const r of rows) { run.grid.splice(r, 1); run.grid.unshift(new Array(COLS).fill(null)); }
-  spawnPiece();
+  // no new shape here: boardUpdate brings the next one down once the volley is spent
 }
 // the board overflowed: the blaster jams, the stack crumbles, the shooter takes a knock
 function jam() {
@@ -270,6 +272,8 @@ function jam() {
 function spawnPieceQuiet() { const nx = run.queue.shift(); run.queue.push(makeNext()); const d = PIECES[nx.t]; run.piece = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp}; }
 function boardUpdate(dt) {
   if (run.clearing) { run.clearing.t += dt; if (run.clearing.t >= CLEAR_T) finishClear(); return; }
+  if (volley()) { run.waited = true; return; }
+  if (run.waited) { run.waited = false; run.holdT = Math.max(run.holdT, 0.3); play('ui', 0.6); }
   if (run.holdT > 0) { run.holdT -= dt; return; }
   if (!run.piece) { spawnPiece(); return; }
   // held keys: delayed auto-shift
@@ -296,20 +300,20 @@ function startWave() {
     list.push(k); budget -= ZTYPE[k].cost;
   }
   if (n % 5 === 0) list.splice(Math.floor(list.length * 0.6), 0, 'k');
-  run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = 1.8;
+  run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = n === 1 ? 3.5 : 1.8;
   run.gap = Math.max(1.1, 3.6 - n * 0.14);
   ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
   setBanner('WAVE ' + n, '#ffffff', 1.5);
 }
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
-  const hp = Math.round(T.hp * (1 + 0.1 * (n - 1)) * Math.pow(1.07, n - 1) * (T.boss ? 1 + 0.6 * (n / 5 - 1) : 1));
-  zombies.push({id: ++zid, k, x: W + 26, y: rowY(row) + rnd(-3, 3), hp, maxHp: hp, pend: 0, sp: T.sp * rnd(0.9, 1.1), dmg: Math.round(T.dmg * (1 + 0.05 * (n - 1))), h: T.h,
+  const hp = Math.round(T.hp * (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1) * (T.boss ? 1 + 0.6 * (n / 5 - 1) : 1));
+  zombies.push({id: ++zid, k, row, lim: 0, x: W + 26, y: rowY(row) + rnd(-3, 3), hp, maxHp: hp, pend: 0, sp: T.sp * rnd(0.9, 1.1) * (n < 3 ? 0.7 + 0.1 * n : 1), dmg: Math.round(T.dmg * (1 + 0.02 * (n - 1))), h: T.h,
     at: rnd(0, 1), state: 'walk', atkT: 0, swing: 0, bit: false, flash: 0, frozen: 0, burn: 0, burnAcc: 0, kb: 0, dead: false, dt: 0, fl: null});
 }
 function waveClear() {
   ph = 'clear'; run.phT = 0; run.ha = {k: 'cheer', t: 0}; sfx.clear(); setBanner('WAVE CLEARED!', '#ffcf40', 1.3);
-  if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 8); bump.hp = 1; }
+  if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 12); bump.hp = 1; }
 }
 function openDraft() {
   const pool = shuffle(UPG.filter(u => (run.upg[u.id] || 0) < u.max && !(u.id === 'heal' && run.hp > run.maxHp * 0.85) ));
@@ -352,7 +356,7 @@ function fxUpdate(dt) {
     if (f.t >= f.dur) {
       flyers.splice(i, 1);
       if (scr !== 'play') continue;
-      if (f.k === 'dart') { if (run.ammo < run.cap) run.ammo++; bump.ammo = 1; sfx.ammo(); }
+      if (f.k === 'dart') { run.ammo++; bump.ammo = 1; sfx.ammo(); }
       else { run.specials.push(f.sp); bump.sp = 1; sfx.special(); floats.push({s: SPECIAL[f.sp].name, x: hero.x + 44, y: hero.y - 92, t: 0, life: 0.9, col: SPECIAL[f.sp].col, size: 15, rise: 14}); }
     }
   }
@@ -404,8 +408,16 @@ function explode(x, y) {
 }
 function battleUpdate(dt) {
   // spawns
-  if (ph === 'play' && run.spawnList.length) { run.spawnT -= dt; if (run.spawnT <= 0) { spawnZombie(run.spawnList.shift()); run.spawnT = run.gap * rnd(0.65, 1.3); } }
-  // zombies
+  if (ph === 'play' && run.spawnList.length) {
+    run.spawnT -= dt;
+    if ((run.ammo > 0 || run.specials.length) && run.spawnT > 0.3 && !zombies.some(z => !z.dead && z.hp - z.pend > 0)) run.spawnT = 0.3;   // darts waiting, nothing to shoot
+    if (run.spawnT <= 0) { spawnZombie(run.spawnList.shift()); run.spawnT = run.gap * rnd(0.65, 1.3); }
+  }
+  // zombies queue in their row: each stops behind the one ahead, so only the front of each row bites
+  for (let r = 0; r < 3; r++) {
+    let prev = null;
+    for (const z of zombies.filter(q => !q.dead && q.row === r).sort((a, b) => a.x - b.x)) { z.lim = prev ? prev.x + 15 + (prev.h + z.h) * 0.07 : 0; prev = z; }
+  }
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i], T = ZTYPE[z.k];
     if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 5);
@@ -416,14 +428,16 @@ function battleUpdate(dt) {
     z.at += dt;
     const stopX = hero.x + 30 + z.h * 0.2;
     if (z.swing > 0) { z.swing -= dt; if (!z.bit && z.swing <= 0.16) { z.bit = true; if (z.x <= stopX + 8) { hurtHero(z.dmg); sfx.bite(); } } continue; }
-    if (z.x > stopX) { z.x = Math.max(stopX, z.x - z.sp * dt); z.state = 'walk'; if (z.x <= stopX) { z.state = 'attack'; z.atkT = 0.25; } }
-    else { z.state = 'attack'; z.atkT -= dt; if (z.atkT <= 0) { z.atkT = 1.15; z.swing = 0.36; z.bit = false; } }
+    const lim = Math.max(stopX, z.lim);
+    if (z.x > lim + 0.5) { z.x = Math.max(lim, z.x - (z.x > W - 22 ? Math.max(z.sp, 75) : z.sp) * dt); z.state = 'walk'; if (z.x <= stopX) { z.state = 'attack'; z.atkT = 0.25; } }
+    else if (z.x <= stopX + 0.5) { if (z.state !== 'attack') { z.state = 'attack'; z.atkT = 0.25; } z.atkT -= dt; if (z.atkT <= 0) { z.atkT = 1.45; z.swing = 0.36; z.bit = false; } }
+    else z.state = 'wait';
   }
   // the shooter
   run.fireT -= dt; run.spT -= dt; if (run.hurtT > 0) run.hurtT -= dt;
   run.ha.t += dt; if (run.ha.k === 'shoot' && run.ha.t > 0.19) run.ha = {k: 'idle', t: 0};
   if (run.hp > 0 && ph !== 'draft') {
-    if (run.specials.length && run.spT <= 0) { const t = pickTarget(true); if (t) { fireSpecial(run.specials.shift(), t); run.spT = 0.6; run.fireT = Math.max(run.fireT, 0.22); } }
+    if (run.specials.length && run.spT <= 0) { const t = pickTarget(true); if (t) { fireSpecial(run.specials.shift(), t); run.spT = 0.45; run.fireT = Math.max(run.fireT, 0.18); } }
     else if (run.ammo > 0 && run.fireT <= 0) { const t = pickTarget(false); if (t) { fireDart(t); run.fireT = run.rate; } }
   }
   // shots
@@ -564,7 +578,7 @@ function zFrame(z) {
   if (z.swing > 0) return fam + '_attack' + (z.swing > 0.24 ? 0 : z.swing > 0.12 ? 1 : 2);
   if (z.flash > 0.45) return fam + '_hit';
   if (scr === 'over' && fam === 'zw') return 'zw_cheer' + (Math.floor(z.at * 4) % 2);
-  if (z.state === 'attack') return fam + '_' + T.walk[0];
+  if (z.state === 'attack' || z.state === 'wait') return fam + '_' + T.walk[0];
   return fam + '_' + T.walk[Math.floor(z.at * T.fps) % T.walk.length];
 }
 function drawHeroAt(x, y, frame, o) { chr(frame, x, y, 74 / DATA.hero.height, o); }
@@ -630,9 +644,9 @@ function drawHeroPills() {
   otxt(String(Math.ceil(run.hp)), x + w / 2 + 5, y + 7.5, 12, '#ffffff', OUT, 3);
   ctx.restore();
   // darts in the clip, and special ammo waiting to fire
-  const ay = y + 24, as = 1 + bump.ammo * 0.25, empty = run.ammo <= 0 && run.hp > 0;
+  const ay = y + 24, as = 1 + bump.ammo * 0.25;
   spr('ic_dart', x + 6, ay, 9 * as, {rot: 0.5});
-  otxt('x' + run.ammo, x + 15, ay + 0.5, Math.round(14 * as), empty ? '#ff8a8a' : '#ffffff', OUT, 3.5, 'left');
+  otxt('x' + run.ammo, x + 15, ay + 0.5, Math.round(14 * as), '#ffffff', OUT, 3.5, 'left');
   for (let i = 0; i < Math.min(4, run.specials.length); i++) sprH(SPECIAL[run.specials[i]].icon, hero.x + 34 + i * 17, hero.y - 80, 15 * (i === 0 ? 1 + bump.sp * 0.3 : 1));
 }
 
@@ -676,6 +690,18 @@ function drawBoard() {
     cellsOf(p).forEach(([cx, cy], i) => { if (cy >= 0) drawCell({s: d.s, sp: p.sp && p.sp.i === i ? p.sp.k : 0}, BX + cx * CELL, BY + cy * CELL, CELL); });
   }
   for (const d of debris) if (d.t >= 0) spr(d.s, d.x, d.y, CELL, {rot: d.rot});
+  if (!cl && scr === 'play' && volley()) {
+    ctx.fillStyle = 'rgba(43,43,56,.55)'; rr(BX - 3.5, BY - 3.5, bw + 7, bh + 7, 8); ctx.fill();
+    let left = run.ammo, sp = run.specials.slice(0, 3); for (const f of flyers) { if (f.k === 'dart') left++; else if (sp.length < 3) sp.push(f.sp); }
+    if (left > 0 || sp.length) {
+      const cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118), pw = 136;
+      dtxt('FIRING', cx, cy - 42, 17, '#ffffff');
+      ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(cx - pw / 2, cy - 22, pw, 54, 16); ctx.fill();
+      ctx.fillStyle = CREAM; rr(cx - pw / 2, cy - 26, pw, 54, 16); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+      spr('ic_dart', cx - 38, cy + 1, 19, {rot: 0.5}); dtxt(String(left), cx + 12, cy + 2, Math.round(32 * (1 + bump.ammo * 0.06)), OUT);
+      sp.forEach((k, i) => sprH(SPECIAL[k].icon, cx + (i - (sp.length - 1) / 2) * 26, cy + 50, 22));
+    }
+  }
 }
 function drawSide() {
   const x = PX, y0 = BY - 5, w = PW;
@@ -686,13 +712,12 @@ function drawSide() {
     if (run.queue[i]) drawMini(run.queue[i], x + w / 2, y + h / 2, i === 0 ? PREV_CELL + 1 : PREV_CELL);
   }
   // darts loaded
-  const ay = y0 + 20 + 3 * 56 + 16, empty = run.ammo <= 0;
+  const ay = y0 + 20 + 3 * 56 + 16;
   dtxt('DARTS', x + w / 2, ay - 6, 13, '#dfe2ff');
-  ctx.fillStyle = empty ? '#ffd9d2' : CREAM; rr(x, ay + 5, w, 40, 12); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = CREAM; rr(x, ay + 5, w, 40, 12); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
   const s = 1 + bump.ammo * 0.18;
   spr('ic_dart', x + 15, ay + 25, 13, {rot: 0.5});
-  dtxt(String(run.ammo), x + w / 2 + 9, ay + 26, Math.round(22 * s), empty ? '#d8452f' : OUT);
-  if (run.ammo >= run.cap) { ctx.fillStyle = '#ff8a3c'; rr(x + w - 30, ay - 1, 34, 14, 7); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke(); dtxt('FULL', x + w - 13, ay + 6.5, 9.5, '#ffffff'); }
+  dtxt(String(run.ammo), x + w / 2 + 9, ay + 26, Math.round(22 * s), OUT);
   // special ammo waiting
   const sy = ay + 58;
   if (sy + 44 < BY + ROWS * CELL + 6) {
