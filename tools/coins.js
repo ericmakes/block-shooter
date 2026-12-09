@@ -72,6 +72,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   r = await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 30; i++) bs.step(1 / 60); bs.pickCard(0); for (let i = 0; i < 40; i++) bs.step(1 / 60); bs.run.ammo = 0; bs.run.spawnT = 999; bs.zombies.length = 0; return { ph: bs.ph, wave: bs.run.wave }; });
   check('dance test is in play', r.ph === 'play', r);
   await page.waitForFunction('window.__bs.danceReady');
+  await page.evaluate(() => { const bs = window.__bs; bs.MOVES.forEach(m => { bs.save.own.m[m.d] = 1; }); bs.save.off = {}; bs.danceSetup(); });      // every move unlocked and on
   r = await page.evaluate(() => { const bs = window.__bs, F = bs.DATA.frames, N = bs.DATA.danceN; let missing = 0, off = 0, total = 0;
     N.forEach((n, d) => { for (let i = 0; i < n; i++) { const f = F['hero_dance' + d + '_' + i]; total++; if (!f) missing++; else if (f[6] !== 1) off++; } });
     return { dances: N.length, total, missing, off, fps: bs.DATA.danceFps }; });

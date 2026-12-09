@@ -86,7 +86,7 @@ window.botRun = function (pace, mistake, maxT) {
     await shot('08_over' + tag);
   } else if (mode === 'bot') {
     const [pace, mistake, runs] = args.map(Number); const out = [];
-    for (let i = 0; i < runs; i++) { const r = await page.evaluate(([p, m]) => window.botRun(p, m, 900), [pace, mistake]); out.push(r); console.log(`pace ${pace} mistake ${mistake}: wave ${r.wave} t=${r.t}s over=${r.over} hp=${r.hp} kills=${r.kills} lines=${r.lines}/${r.placed} waiting=${r.zeroPct}% jams=${r.jams} upg=${JSON.stringify(r.upg)}`); if (i === 0) console.log('  log', r.log.map(l => `w${l.w}@${l.t}s hp${l.hp} a${l.ammo}`).join(' ')); }
+    for (let i = 0; i < runs; i++) { const r = await page.evaluate(([p, m]) => window.botRun(p, m, 900), [pace, mistake]); out.push(r); console.log(`pace ${pace} mistake ${mistake}: wave ${r.wave} t=${r.t}s over=${r.over} hp=${r.hp} kills=${r.kills} coins=${r.coins} lines=${r.lines}/${r.placed} waiting=${r.zeroPct}% jams=${r.jams} upg=${JSON.stringify(r.upg)}`); if (i === 0) console.log('  log', r.log.map(l => `w${l.w}@${l.t}s hp${l.hp} a${l.ammo}`).join(' ')); }
   } else if (mode === 'volley') {
     const r = await page.evaluate(() => { const bs = window.__bs; bs.manual = true; bs.startRun(); let t = 0, next = 1, seen = false;
       while (t < 120 && bs.scr === 'play') { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { bs.pickCard(0); continue; } if (bs.run.lines > 0 && bs.run.wave >= 2 && bs.run.ammo >= 5 && bs.zombies.filter(z => !z.dead && z.x < 380).length >= 2) { seen = true; break; } if (bs.run.piece && t >= next) { next = t + 1.2; window.botPlace(0.03); } }

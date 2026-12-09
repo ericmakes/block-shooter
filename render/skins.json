@@ -1,0 +1,9 @@
+[
+ {"id": "violet",  "char": "character-e"},
+ {"id": "grandpa", "char": "character-i"},
+ {"id": "pirate",  "char": "character-p"},
+ {"id": "agent",   "char": "character-q"},
+ {"id": "ninja",   "char": "character-r"},
+ {"id": "dummy",   "char": "character-d"},
+ {"id": "robot",   "char": "character-g"}
+]

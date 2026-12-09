@@ -7,7 +7,9 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - A boost is picked after each wave. REFRESH swaps the three boosts on offer for 10 coins, as often as the coins last. A boss arrives every fifth wave.
-- Coins come from zombies. Those left when a run ends are banked and buy permanent boosts in the SHOP on the menu: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
+- Coins come from zombies. Those left when a run ends are banked and spent in the SHOP on the menu, which has three tabs. BOOSTS: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
+- SKINS tab: eight skins for the shooter, the standard one and seven bought with coins (150 to 500). Tapping a card buys the skin and wears it; switching between owned skins is free. A skin is the same shooter on another character of the pack, with every frame and every dance.
+- MOVES tab: the eight dance moves. Robot, Twist and Letters are free; Dab, Disco, Rock Out, Side Rock and Hip Swing are bought with coins (80 to 200). An owned move can be switched off and on, as long as one stays on. He only dances the moves that are owned and on; Hip Swing, once owned, comes round every third turn. A move just bought plays in the lane above the shop.
 - Free darts are charged for, quietly. The Supply Crate boost (+30 darts) and the Dart Crate wheel prize (+40 darts) bring extra zombies worth half of what those darts can stop, counted in walkers at the darts' current strength: they join the wave under way, or the next wave when none is. Nothing on screen says so. Darts from cleared rows and the Full Pockets starting darts are not charged.
 - With nothing left to fire, the shooter dances: eight loops (dab, robot, twist, disco point, head-bang with air guitar, arm letters, a straight-arm side swing and a bent-arm side swing), 140 frames in all, drawn at fifteen frames a second. Each dance runs for about three seconds and the list moves on; the straight-arm side swing comes round every third turn, faced square on with the hips swinging the opposite way to the arms and the blaster put away. With darts loaded he keeps the blaster up.
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
@@ -57,7 +59,8 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 |---|---|
 | `site/` | The deployed game: `index.html` plus `assets/` (atlas, the dance sheet `dance.png`, lane background, fonts, sounds). Netlify publishes this folder. |
 | `src/index.src.html` | The source page. `tools/build_html.py` injects `site/assets/frames.json` into it to make `site/index.html`. |
-| `tools/build_assets.py` | Builds the sprite atlas, the dance sheet (a 256-colour image, loaded after the game is up), lane background, sound set and `provenance.json` from the asset packs. |
+| `tools/build_assets.py` | Builds the sprite atlas, the dance sheet (a 256-colour image, loaded after the game is up), one sheet per extra skin (`skin_<id>.png`, loaded when that skin is first worn), lane background, sound set and `provenance.json` from the asset packs. |
+| `tools/make_skins.py` | Writes one render job per extra skin from `render/skins.json`: the shooter's frames and the dance frames on another character of the pack. |
 | `tools/test.js`, `worlds.js`, `ads.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, the ad adapter, touch gestures, keyboard. |
 | `render/` | three.js page and driver that render the blocky shooter, his dances (`job_dance.json`), the prop icons, and the blocky models made for this game (`job_models.json`: abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave). |
 | `netlify.toml` | Publish folder for Netlify. |
@@ -87,6 +90,7 @@ node tools/test.js "$PWD/site" /tmp/bot bot 2.4 0.06 3  # balance bot: seconds p
 node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel odds, the one-wheel-block rule
 node tools/ads.js "$PWD/site" /tmp/ads                # the ad adapter with each provider, and the new screens
 node tools/coins.js "$PWD/site" /tmp/coins            # boost refresh, bank, shop, dances
+node tools/locker.js "$PWD/site" /tmp/locker          # skins and moves: buying, wearing, switching, saving
 node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
@@ -106,7 +110,9 @@ node render/drive.js render/job_models.json <renders>/models3d
 python3 tools/make_dances.py render/job_final.json render/job_dance.json
 node render/drive.js render/job_dance.json  <renders>/dance3d
 python3 tools/check_clip.py <renders>/dance3d
-python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> site/assets <renders>/models3d <renders>/dance3d
+python3 tools/make_skins.py render/job_final.json render/job_dance.json render/skins.json <renders>/skinjobs
+for s in violet grandpa pirate agent ninja dummy robot; do node render/drive.js <renders>/skinjobs/job_skin_$s.json <renders>/skins/$s; done
+python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> site/assets <renders>/models3d <renders>/dance3d <renders>/skins
 ```
 
 `render/drive.js` serves the folder above `render/` (or `RENDER_ROOT`), which must also hold the asset packs.
@@ -123,3 +129,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 8. Fluid dances: eased frames at fifteen a second on a sheet of their own; the straight-arm side swing re-posed square on with a hip swing, and played every third turn.
 9. Arms no longer pass through the body in any dance: they go in front of it or behind it, checked frame by frame.
 10. Smaller shooter in the sneak-peek cards. Free darts bring extra zombies worth half the darts, with nothing shown.
+11. Locker: seven more skins and five of the eight dance moves are unlocked with banked coins, on two new tabs of the shop.
