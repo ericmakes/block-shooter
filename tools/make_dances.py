@@ -4,6 +4,8 @@
 # Angles are degrees: part -> [rx, ry, rz]. rz raises an arm sideways (positive = towards his left, for both arms);
 # rx negative swings a limb forward; knees take one bend angle each (thigh forward, shin back, foot under the hip).
 # hip: sideways shift of the hips with the feet staying put (positive = to his left).
+# zL, zR: which way an arm goes when it would otherwise pass through the body: in front of it (>= 0) or behind it (< 0).
+#   render/page.html then moves the arm along the line of sight just far enough to clear, so nothing passes through anything.
 # Usage: make_dances.py <hero job.json> <out job.json> [only this dance]
 import json, math, sys
 src, out = sys.argv[1], sys.argv[2]; ONLY = int(sys.argv[3]) if len(sys.argv) > 3 else None
@@ -11,16 +13,17 @@ hero = json.load(open(src))[0]['cfg']
 cfg = {k: hero[k] for k in ('size', 'char', 'yaw', 'pitch', 'span', 'cy', 'cx', 'light', 'gun')}
 cfg['elbows'] = -0.45        # local height of the cut in each arm
 cfg['knees'] = -0.5          # and in each leg
+cfg['layers'] = 1            # arms pass in front of or behind the body, never through it
 FPS = 15
 FACE = -36                   # turn towards the viewer while dancing
 FRONT = 6 - cfg['yaw']       # facing the viewer almost square on
 LEG = 1.0                    # hip to sole, in rig units
 NAMES = {'aL': 'arm-left', 'aR': 'arm-right', 'fL': 'forearm-left', 'fR': 'forearm-right', 'head': 'head', 'torso': 'torso'}
-SCAL = ('kl', 'kr', 'spread', 'twist', 'hip', 'dx', 'lean', 'bob')
+SCAL = ('kl', 'kr', 'spread', 'twist', 'hip', 'dx', 'lean', 'bob', 'zL', 'zR')
 frames = []; counts = []
 
 def P(**kw):
-    d = {k: [0, 0, 0] for k in NAMES}; d.update({k: 0 for k in SCAL}); d['spread'] = 4; d.update(kw); return d
+    d = {k: [0, 0, 0] for k in NAMES}; d.update({k: 0 for k in SCAL}); d['spread'] = 4; d['zL'] = d['zR'] = 1; d.update(kw); return d
 def mix(p, q, u):
     return {k: ([a + (b - a) * u for a, b in zip(p[k], q[k])] if isinstance(p[k], list) else p[k] + (q[k] - p[k]) * u) for k in p}
 EASE = {'cos': lambda u: (1 - math.cos(math.pi * u)) / 2, 'out': lambda u: 1 - (1 - u) ** 3, 'lin': lambda u: u,
@@ -44,7 +47,7 @@ def dance(d, n, keys=None, fn=None, post=None, turn=FACE, gun_away=False):
         pose = {NAMES[k]: [round(v, 2) for v in p[k]] for k in NAMES}
         pose.update({'leg-left': [-kl, p['twist'], p['spread'] + sway], 'shin-left': [2 * kl, 0, 0], 'leg-right': [-kr, p['twist'], -p['spread'] + sway], 'shin-right': [2 * kr, 0, 0]})
         drop = -LEG * (1 - math.cos(math.radians(min(kl, kr))) * math.cos(math.radians(sway)))   # keep the straighter leg's foot on the ground
-        f = {'id': 'dance%d_%d' % (d, i), 'clips': [], 'gunRotX': 90, 'turn': turn, 'pose': pose, 'dx': round(p['dx'] + p['hip'], 4), 'dy': round(p['bob'] + drop, 4), 'lean': round(p['lean'], 2)}
+        f = {'id': 'dance%d_%d' % (d, i), 'clips': [], 'gunRotX': 90, 'turn': turn, 'pose': pose, 'dx': round(p['dx'] + p['hip'], 4), 'dy': round(p['bob'] + drop, 4), 'lean': round(p['lean'], 2), 'layer': {'arm-left': -1 if p['zL'] < 0 else 1, 'arm-right': -1 if p['zR'] < 0 else 1}}
         if gun_away: f['gunAway'] = 1
         frames.append(f)
 
@@ -53,15 +56,15 @@ C = lambda u: math.cos(2 * math.pi * u)
 
 # 0 dab: a crouch, then snap the head into one bent arm with the other arm straight out and up; then the other side
 prep = P(aL=[-25, 0, 14], fL=[-70, 0, 0], aR=[-25, 0, -14], fR=[-70, 0, 0], head=[6, 0, 0], kl=22, kr=22, spread=7)
-dabL = P(aL=[0, 0, 124], aR=[-112, 0, 34], fR=[-118, 0, 0], head=[24, -18, 14], torso=[0, 0, -6], kl=4, kr=22, spread=7, lean=-8, hip=-0.08)
+dabL = P(zL=-1, aL=[0, 0, 124], aR=[-112, 0, 34], fR=[-118, 0, 0], head=[24, -18, 14], torso=[0, 0, -6], kl=4, kr=22, spread=7, lean=-8, hip=-0.08)
 dabL2 = dict(dabL, kl=10, kr=28, lean=-10)
-dabR = P(aR=[0, 0, -124], aL=[-112, 0, -34], fL=[-118, 0, 0], head=[24, 18, -14], torso=[0, 0, 6], kl=22, kr=4, spread=7, lean=8, hip=0.08)
+dabR = P(zR=-1, aR=[0, 0, -124], aL=[-112, 0, -34], fL=[-118, 0, 0], head=[24, 18, -14], torso=[0, 0, 6], kl=22, kr=4, spread=7, lean=8, hip=0.08)
 dabR2 = dict(dabR, kl=28, kr=10, lean=10)
 dance(0, 18, [(0, prep, 'out'), (0.16, dabL, 'cos'), (0.30, dabL2, 'cos'), (0.42, dabL, 'cos'), (0.5, prep, 'out'), (0.66, dabR, 'cos'), (0.80, dabR2, 'cos'), (0.92, dabR, 'cos')], turn=-44)
 
 # 1 robot: three stiff poses with quick, straight moves between them and a dip on each
-rA = P(aL=[0, 0, 90], fL=[0, 0, 90], aR=[0, 0, -90], fR=[0, 0, 90], head=[0, 32, 0], lean=4)
-rB = P(aL=[0, 0, 90], fL=[0, 0, -90], aR=[0, 0, -90], fR=[0, 0, -90], head=[0, -32, 0], lean=-4)
+rA = P(zL=-1, zR=-1, aL=[0, 0, 90], fL=[0, 0, 90], aR=[0, 0, -90], fR=[0, 0, 90], head=[0, 32, 0], lean=4)
+rB = P(zL=-1, zR=-1, aL=[0, 0, 90], fL=[0, 0, -90], aR=[0, 0, -90], fR=[0, 0, -90], head=[0, -32, 0], lean=-4)
 rC = P(aL=[0, 0, 10], fL=[-90, 0, 0], aR=[0, 0, -10], fR=[-90, 0, 0], torso=[14, 0, 0], head=[-10, 0, 0], kl=24, kr=24)
 dance(1, 18, [(0, rA, 'lin'), (0.11, dict(rA, kr=20), 'lin'), (0.22, rA, 'snap'), (0.33, rB, 'lin'), (0.44, dict(rB, kl=20), 'lin'), (0.55, rB, 'snap'),
               (0.67, rC, 'lin'), (0.78, dict(rC, kl=14, kr=14), 'lin'), (0.89, rC, 'snap')])
@@ -74,7 +77,7 @@ dance(2, 12, fn=tw)
 
 # 3 disco point: one hand on the hip, the other sweeps up and then down across the body, the knee popping on the beat
 hipHand = dict(aR=[8, 0, -40], fR=[-10, 0, 82])
-dUp = P(aL=[0, 0, 146], head=[-12, 12, 0], kr=10, spread=6, lean=-5, hip=0.12, **hipHand); dUp2 = dict(dUp, kr=28, hip=0.18)
+dUp = P(zL=-1, aL=[0, 0, 146], head=[-12, 12, 0], kr=10, spread=6, lean=-5, hip=0.12, **hipHand); dUp2 = dict(dUp, kr=28, hip=0.18)
 dDn = P(aL=[-34, 0, -38], head=[14, -12, 0], kl=10, spread=6, lean=5, hip=-0.12, **hipHand); dDn2 = dict(dDn, kl=28, hip=-0.18)
 dance(3, 16, [(0, dUp, 'cos'), (0.12, dUp2, 'cos'), (0.24, dUp, 'cos'), (0.36, dUp2, 'cos'), (0.5, dDn, 'cos'), (0.62, dDn2, 'cos'), (0.74, dDn, 'cos'), (0.86, dDn2, 'cos')])
 
@@ -85,21 +88,24 @@ def ag(u):
 dance(4, 12, fn=ag)
 
 # 5 arm letters: Y, A, T, with a dip on each
-Y = P(aL=[0, 0, 148], aR=[0, 0, -148], spread=5)
-A = P(aL=[0, 0, 160], fL=[0, 0, 62], aR=[0, 0, -160], fR=[0, 0, -62], spread=5)
-T = P(aL=[0, 0, 90], aR=[0, 0, -90], spread=5)
+Y = P(zL=-1, zR=-1, aL=[0, 0, 148], aR=[0, 0, -148], spread=5)
+A = P(zL=-1, zR=-1, aL=[0, 0, 160], fL=[0, 0, 62], aR=[0, 0, -160], fR=[0, 0, -62], spread=5)
+T = P(zL=-1, zR=-1, aL=[0, 0, 90], aR=[0, 0, -90], spread=5)
 dip = lambda p: dict(p, kl=16, kr=16)
 dance(5, 24, [(0, Y, 'cos'), (0.11, dip(Y), 'cos'), (0.22, Y, 'snap'), (0.33, A, 'cos'), (0.44, dip(A), 'cos'), (0.55, A, 'snap'), (0.67, T, 'cos'), (0.78, dip(T), 'cos'), (0.89, T, 'snap')], turn=-50)
 
 # 6 straight-arm side swing: both arms, held straight, swing down and across to one side while the hips go the other way.
-#   The arm that crosses the body passes in front of it on one swing and behind it on the next. Four swings to a loop,
-#   faced square on, with the blaster put away so both hands are free.
+#   The arm that crosses the body passes in front of it on one swing and behind it on the next: it is put on a layer in front
+#   of the body or behind it (zL, zR), so it never goes through him. Four swings to a loop, faced square on, with the blaster
+#   put away so both hands are free.
 TILT, HIP = 13, 0.38
 def sw(s, front):            # s: +1 = arms to his left, -1 = to his right; front: the crossing arm passes in front of the body
-    near = [10 if front else -8, 0, (50 + TILT) * s]
-    cross = [-24, 0, (58 + TILT) * s] if front else [14, 0, (62 + TILT) * s]      # far enough across that the fist shows past the hip
-    ry = 20 * s * (1 if front else -1)                        # the shoulder of the crossing arm leads
-    return P(aL=near if s > 0 else cross, aR=cross if s > 0 else near, torso=[0, ry, -TILT * s], head=[0, -0.7 * ry, 0.8 * TILT * s], hip=-HIP * s, kl=7, kr=7, spread=6)
+    near = [0, 0, (50 + TILT) * s]
+    cross = [0, 0, ((58 if front else 62) + TILT) * s]         # far enough across that the fist shows past the hip
+    ry = 10 * s * (1 if front else -1)                        # the shoulder of the crossing arm leads a little
+    z = 1 if front else -1                                    # the crossing arm's layer; the other arm is out to the side, clear of him
+    return P(aL=near if s > 0 else cross, aR=cross if s > 0 else near, zL=0 if s > 0 else z, zR=z if s > 0 else 0,
+             torso=[0, ry, -TILT * s], head=[0, -0.7 * ry, 0.8 * TILT * s], hip=-HIP * s, kl=7, kr=7, spread=6)
 def sw_post(p, u): k = 7 * (1 - math.cos(8 * math.pi * u)) / 2; p['kl'] += k; p['kr'] += k    # a small bounce through the middle of each swing
 dance(6, 24, [(0, sw(-1, True), 'cos'), (0.25, sw(1, False), 'cos'), (0.5, sw(-1, False), 'cos'), (0.75, sw(1, True), 'cos')], post=sw_post, turn=FRONT, gun_away=True)
 

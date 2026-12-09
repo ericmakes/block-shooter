@@ -50,13 +50,60 @@ function splitLimb(mesh, yE, name) {
   return lower;
 }
 
+// How far the arms sink into the rest of the body in the current pose, in rig units: points sampled through each arm part are
+// tested against the boxes of the other parts. The top of the upper arm, which sits against the shoulder, is left out for the torso and head.
+function clipCheck(root, only) {
+  const part = n => root.getObjectByName(n), out = { max: 0, worst: '' };
+  const bodies = ['torso', 'head', 'leg-left', 'leg-right', 'shin-left', 'shin-right', 'arm-left', 'arm-right', 'forearm-left', 'forearm-right'].map(part).filter(o => o && o.geometry);
+  const inv = new Map(); for (const b of bodies) { b.geometry.computeBoundingBox(); inv.set(b, b.matrixWorld.clone().invert()); }
+  const v = new THREE.Vector3(), q = new THREE.Vector3(), sc = new THREE.Vector3();
+  for (const ln of ['arm-left', 'arm-right', 'forearm-left', 'forearm-right']) {
+    if (only && ln.split('-')[1] !== only) continue;
+    const l = part(ln); if (!l || !l.geometry) continue; l.geometry.computeBoundingBox(); const bb = l.geometry.boundingBox, side = ln.split('-')[1];
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 9; j++) for (let k = 0; k < 5; k++) {
+      v.set(bb.min.x + (bb.max.x - bb.min.x) * (0.04 + 0.92 * i / 4), bb.min.y + (bb.max.y - bb.min.y) * (0.04 + 0.92 * j / 8), bb.min.z + (bb.max.z - bb.min.z) * (0.04 + 0.92 * k / 4));
+      const nearJoint = ln.indexOf('arm-') === 0 && v.y > -0.25;
+      v.applyMatrix4(l.matrixWorld);
+      for (const b of bodies) {
+        if (b === l || (b.name.split('-')[1] === side && /arm/.test(b.name))) continue;      // its own arm
+        if (nearJoint && (b.name === 'torso' || b.name === 'head')) continue;
+        q.copy(v).applyMatrix4(inv.get(b)); const g = b.geometry.boundingBox; b.getWorldScale(sc);
+        const d = Math.min(q.x - g.min.x, g.max.x - q.x, q.y - g.min.y, g.max.y - q.y, q.z - g.min.z, g.max.z - q.z) * sc.x;
+        if (d > out.max) { out.max = +d.toFixed(3); out.worst = ln + '>' + b.name; }
+      }
+    }
+  }
+  return out;
+}
+
+// Depth layers. Where an arm would pass through the rest of him, it is moved along the line of sight (towards the camera, or
+// away from it when the frame's `layer` for that arm is negative) just far enough to clear. The camera is orthographic, so the
+// arm stays exactly where it was in the picture and only what covers what changes: it passes in front of the body or behind it.
+function settleArms(root, view, f) {
+  const out = {};
+  for (const side of ['left', 'right']) {
+    const arm = root.getObjectByName('arm-' + side); if (!arm) continue;
+    const base = arm.position.clone(), dir = ((f.layer || {})['arm-' + side] ?? 1) < 0 ? -1 : 1;
+    const q = new THREE.Quaternion(); arm.parent.getWorldQuaternion(q); const along = view.clone().applyQuaternion(q.invert());
+    let best = [1e9, 0];
+    for (let d = 0; d <= 1.6001; d += 0.05) {
+      arm.position.copy(base).addScaledVector(along, d * dir); arm.updateMatrixWorld(true);
+      const c = clipCheck(root, side).max; if (c < best[0] - 1e-9) best = [c, d]; if (c <= 0.02) break;
+    }
+    arm.position.copy(base).addScaledVector(along, best[1] * dir); arm.updateMatrixWorld(true); out['arm-' + side] = +(best[1] * dir).toFixed(2);
+  }
+  return out;
+}
+
 window.inspect = async function (url) {
   const g = await load(url);
   const out = { anims: g.animations.map(a => [a.name, +a.duration.toFixed(3), a.tracks.map(t => t.name)]), nodes: [] };
   g.scene.updateMatrixWorld(true);
   g.scene.traverse(o => {
     const b = new THREE.Box3().setFromObject(o);
-    out.nodes.push({ name: o.name, type: o.type, pos: o.position.toArray().map(v => +v.toFixed(3)), min: b.min.toArray().map(v => +v.toFixed(3)), max: b.max.toArray().map(v => +v.toFixed(3)) });
+    const n = { name: o.name, type: o.type, pos: o.position.toArray().map(v => +v.toFixed(3)), min: b.min.toArray().map(v => +v.toFixed(3)), max: b.max.toArray().map(v => +v.toFixed(3)) };
+    if (o.isMesh) { o.geometry.computeBoundingBox(); n.geo = [o.geometry.boundingBox.min.toArray().map(v => +v.toFixed(3)), o.geometry.boundingBox.max.toArray().map(v => +v.toFixed(3))]; n.scale = o.scale.toArray().map(v => +v.toFixed(3)); }
+    out.nodes.push(n);
   });
   return out;
 };
@@ -120,10 +167,12 @@ window.renderSet = async function (cfg) {
     if (root && f.pose) for (const n in f.pose) { const o = root.getObjectByName(n); if (o) o.rotation.set(...f.pose[n].map(d => d * Math.PI / 180)); }
     if (root) { root.position.set(f.dx || 0, f.dy || 0, 0); root.rotation.z = (f.lean || 0) * Math.PI / 180; pivot.rotation.y = ((cfg.yaw ?? 60) + (f.turn || 0)) * Math.PI / 180; }
     scene.updateMatrixWorld(true);
-    renderer.render(scene, cam);
     const meta = { id: f.id };
+    if (root && f.pose && cfg.layers) { meta.layers = settleArms(root, cam.position.clone().sub(new THREE.Vector3(cfg.cx ?? 0, cy, 0)).normalize(), f); scene.updateMatrixWorld(true); }
+    renderer.render(scene, cam);
     if (muzzle) meta.muzzle = proj(muzzle.getWorldPosition(new THREE.Vector3()));
     meta.ground = proj(new THREE.Vector3(0, 0, 0));
+    if (root && f.pose) meta.clip = clipCheck(root);
     if (root) { const h = root.getObjectByName('head'); if (h) meta.head = proj(new THREE.Box3().setFromObject(h).getCenter(new THREE.Vector3())); }
     out.push({ meta, png: renderer.domElement.toDataURL('image/png') });
     if (root) {

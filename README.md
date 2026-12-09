@@ -94,7 +94,7 @@ node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 
 Every sprite and sound comes from a CC0 Kenney pack; the two fonts are OFL. `site/assets/provenance.json` lists the source and licence of each file. The zombies are Kenney Toon Characters with recoloured clothing, the shooter is Kenney Blocky Characters holding a Blaster Kit toy blaster.
 
-The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are key poses set by hand on the same rig, with the frames between them eased by `tools/make_dances.py` (it writes `render/job_dance.json`, which also carries the frame count of each dance and the frame rate); each arm is split at the elbow and each leg at the knee by `render/page.html` so they can bend. They are common social dance moves and gestures, posed from scratch; none is traced from another game's animation, and none carries a name or music.
+The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are key poses set by hand on the same rig, with the frames between them eased by `tools/make_dances.py` (it writes `render/job_dance.json`, which also carries the frame count of each dance and the frame rate); each arm is split at the elbow and each leg at the knee by `render/page.html` so they can bend. Where an arm would pass through the torso, head or legs, `render/page.html` moves it along the line of sight until it clears, in front of the body or behind it as the pose says; the camera is orthographic, so the arm keeps its place in the picture and only what covers what changes. `tools/check_clip.py <renders>/dance3d` reads the depth measured for every frame and fails if an arm sinks more than 0.03 of its length into the body. They are common social dance moves and gestures, posed from scratch; none is traced from another game's animation, and none carries a name or music.
 
 Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and three sets of renders:
 
@@ -103,6 +103,7 @@ node render/drive.js render/job_final.json  <renders>/final3d
 node render/drive.js render/job_models.json <renders>/models3d
 python3 tools/make_dances.py render/job_final.json render/job_dance.json
 node render/drive.js render/job_dance.json  <renders>/dance3d
+python3 tools/check_clip.py <renders>/dance3d
 python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> site/assets <renders>/models3d <renders>/dance3d
 ```
 
@@ -118,3 +119,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 6. Coins: 10-coin boost refresh, bank and shop. Blocky 3D renders for the super-power objects, with the abominable snowman in place of the snowman. The shooter dances when he has nothing to fire.
 7. Elbows and knees for the shooter, and eight dance loops.
 8. Fluid dances: eased frames at fifteen a second on a sheet of their own; the straight-arm side swing re-posed square on with a hip swing, and played every third turn.
+9. Arms no longer pass through the body in any dance: they go in front of it or behind it, checked frame by frame.
