@@ -1,5 +1,6 @@
 // Usage: node test.js <site-dir> <out-dir> <mode> [args]
 // modes: shots (screenshots of each screen), bot <pace> <mistake> <runs> (balance runs), touch (gesture check)
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [site, outDir, mode, ...args] = process.argv.slice(2);
@@ -57,7 +58,7 @@ window.botRun = function (pace, mistake, maxT) {
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
   page.on('requestfailed', r => errs.push('REQFAIL ' + r.url()));
-  await page.goto(url);
+  await page.addInitScript(SEED); await page.goto(url);
   await page.waitForFunction('window.__bs && window.__bs.ready', null, { timeout: 20000 });
   await page.waitForTimeout(400);
   await page.addScriptTag({ content: BOT });

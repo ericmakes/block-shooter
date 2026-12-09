@@ -38,7 +38,8 @@ const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-mo
 //   test       a placeholder card instead of an ad, to try the flow: add ?ads=test to the address
 //   none       nothing is ever shown and every rewarded offer is hidden
 // Rewarded ads are only requested by a tap on a button that carries the AD tag. Interstitials run at a world change
-// and between runs, never in the first minute and never within two minutes of another ad. Remove ads (save.noAds)
+// and between runs, never in the first minute and never within AD_GAP seconds of another ad: two minutes for a new
+// player, less for one who plays often (adTier). Remove ads (save.noAds)
 // turns interstitials off and gives the rewarded perks without an ad.
 const ADS_MODE = /*ADS*/'auto'/*ADS*/;
 const now = () => performance.now() / 1000;
@@ -48,7 +49,7 @@ const ADS = {
   bridge() { const b = window.BSAds; return b && typeof b === 'object' ? b : null; },
   provider() { return this.yt() ? 'playables' : this.bridge() ? 'bridge' : (ADS_MODE === 'test' || /[?&]ads=test(&|$)/.test(location.search)) ? 'test' : 'none'; },
   canReward() { return adFree() || this.provider() !== 'none'; },
-  canInterstitial() { const t = now(); return !this.busy && !adFree() && this.provider() !== 'none' && t - this.t0 >= 60 && t - this.last >= 120; },
+  canInterstitial() { const t = now(); return !this.busy && !adFree() && this.provider() !== 'none' && t - this.t0 >= 60 && t - this.last >= AD_GAP[adTier()]; },
   begin() { this.busy = true; input.left = input.right = input.down = false; input.touch = null; if (ac) { try { ac.suspend(); } catch (e) {} } },
   end() { this.busy = false; this.card = null; this.last = now(); if (ac && !paused && !document.hidden) { try { ac.resume(); } catch (e) {} } },
   show(kind, id) {
@@ -62,11 +63,17 @@ const ADS = {
     return Promise.race([Promise.resolve(job), guard]).catch(() => false).then(v => { clearTimeout(timer); this.end(); return v === true; });
   },
   // resolves true when the reward was earned
-  rewarded(id) { if (this.busy) return Promise.resolve(false); if (adFree()) return Promise.resolve(true); if (this.provider() === 'none') return Promise.resolve(false); return this.show('rewarded', id); },
-  interstitial() { return this.canInterstitial() ? this.show('interstitial') : Promise.resolve(false); },
+  rewarded(id) {
+    if (this.busy || (!adFree() && this.provider() === 'none')) return Promise.resolve(false);
+    return (adFree() ? Promise.resolve(true) : this.show('rewarded', id)).then(ok => { if (ok) statAd(id, 1); return ok; });
+  },
+  interstitial() { if (!this.canInterstitial()) return Promise.resolve(false); statAd('interstitial', 1); return this.show('interstitial'); },
   tick(dt) { const c = this.card; if (c) { c.t += dt; if (c.t >= c.dur) { this.card = null; c.res(true); } } },
 };
 function afterAd(fn) { if (!ADS.canInterstitial()) { fn(); return; } ADS.interstitial().then(fn); }
+// How often a player comes back sets how close together interstitials may run. The slots stay the same.
+const AD_GAP = [120, 90, 60];
+function adTier() { const s = save.stat; return s.runs >= 40 || s.days >= 7 ? 2 : s.runs >= 10 || s.days >= 2 ? 1 : 0; }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const irnd = n => Math.floor(Math.random() * n);
@@ -295,7 +302,7 @@ function play(n, vol, rate, gap) {
 }
 const sfx = {
   move() { play('tick', 0.22, 1.5, 0.03); }, rotate() { play('rotate', 0.5); }, lock() { play('drop', 0.55); }, hard() { play('grab', 0.8); play('drop', 0.4, 0.8); },
-  line(n) { play('line', 0.85, [1, 1.12, 1.26, 1.5, 1.7][n - 1]); if (n >= 3) play('star', 0.6); },
+  line(n, k) { play('line', 0.85, [1, 1.12, 1.26, 1.5, 1.7][Math.min(5, n) - 1] * (1 + 0.07 * Math.min(5, Math.max(0, (k || 1) - 1)))); if (n >= 3) play('star', 0.6); },
   ammo() { play('pour', 0.45, rnd(0.95, 1.1), 0.09); }, special() { play('special', 0.5); }, jam() { play('jam', 0.9); play('deny', 0.6); },
   shoot() { play('shoot', 0.32, rnd(0.95, 1.12), 0.05); }, hit() { play(Math.random() < 0.5 ? 'hit' : 'hit2', 0.3, rnd(0.95, 1.15), 0.06); },
   die() { play('pop', 0.45, rnd(0.9, 1.12), 0.05); }, bomb() { play('blast', 0.8); play('boom', 0.5); }, fire() { play('shoot', 0.6, 0.55); play('crit', 0.35, 0.8); },
@@ -311,15 +318,24 @@ if (!(save.bank >= 0)) save.bank = 0; save.bank = Math.floor(save.bank); if (!sa
 if (!save.own || typeof save.own !== 'object') save.own = {}; for (const k of ['s', 'm']) if (!save.own[k] || typeof save.own[k] !== 'object') save.own[k] = {};
 if (!save.off || typeof save.off !== 'object') save.off = {}; if (!SKINS.some(k => k.id === save.skin) || !ownsSkin(save.skin)) save.skin = 'classic';
 if (!MOVES.some(m => moveOn(m.d))) save.off = {};
+// Counters, kept in the save and never sent anywhere: how often and how long the game is played, how the last runs went and
+// which ad offers were taken. The hidden stats screen (five taps on the best-wave line of the menu) shows them.
+const STAT0 = () => ({days: 0, day: '', runs: 0, secs: 0, last: [], ads: {}, streak: 0, first: -1});
+save.stat = Object.assign(STAT0(), save.stat && typeof save.stat === 'object' ? save.stat : {});
+if (!Array.isArray(save.stat.last)) save.stat.last = []; if (!save.stat.ads || typeof save.stat.ads !== 'object') save.stat.ads = {};
+function statAd(id, k) { const a = save.stat.ads; if (!Array.isArray(a[id])) a[id] = [0, 0]; a[id][k]++; }   // [offered, taken]
+function statDay() { const d = new Date(), key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (save.stat.day !== key) { save.stat.day = key; save.stat.days++; } }
+const isNew = () => !save.tut && !save.stat.runs;
 function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringify(save)); } catch (e) {} }
 // Remove ads: the owned state lives in save.noAds. A host page or app wrapper sets it through window.BSAds.noAds or BlockShooter.setNoAds().
 { const b = ADS.bridge(); if (b && typeof b.noAds === 'boolean') save.noAds = b.noAds; if (b && typeof b.premium === 'boolean') save.premium = b.premium; }
 save.premium = !!save.premium;
-window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; }, setPremium(v) { setPremium(v); }, get premium() { return !!save.premium; } };
+window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; }, setPremium(v) { setPremium(v); }, get premium() { return !!save.premium; }, stats() { return JSON.parse(JSON.stringify(save.stat)); } };
 
 let scr = 'menu', ph = 'play', time = 0, manual = false;
 let run = null, zombies = [], shots = [], parts = [], floats = [], flyers = [], coinsFx = [], booms = [], debris = [];
 let shake = 0, zid = 0, wi = 0;
+let statsOpen = false, statTaps = [], booted = false;
 function setWorld(i) { wi = i; const w = WORLDS[i]; CAB = w.cab; CAB_HI = w.hi; CAB_LO = w.lo; }
 const bump = {ammo: 0, coin: 0, hp: 0, sp: 0};
 const input = {left: false, right: false, down: false, dasT: 0, dasDir: 0, touch: null, keys: false};
@@ -339,10 +355,13 @@ function startRun() {
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
     revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboCd: 0, rerolled: false, backPh: 'play', backT: 0,
+    first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
   };
   run.maxHp = run.hp = 100 + 10 * shopLv('hp'); run.ammo = 10 * shopLv('darts');   // shop boosts
   setWorld(run.w0);
-  for (let i = 0; i < 3; i++) run.queue.push(makeNext());
+  if (run.first) { for (const t of FIRST) run.queue.push({t, sp: null}); run.count = FIRST.length; }   // a new player's opening
+  else for (let i = 0; i < 3; i++) run.queue.push(makeNext());
+  statDay();
   scr = 'play'; paused = false;
   startWave();
 }
@@ -367,12 +386,48 @@ function wheelOnScreen() {
   for (const row of run.grid) for (const c of row) if (c && c.sp === 9) return true;
   return false;
 }
+// A new player's first run opens with three fixed shapes that fill the bottom row: bar of five, bar of three, single.
+const FIRST = [6, 0, 7];
+function firstTarget() {     // the cells the falling shape of that opening should land on; null once the opening is off script
+  if (!run.first || run.placed >= FIRST.length || !run.piece || run.piece.t !== FIRST[run.placed]) return null;
+  const r = ROWS - 1, from = [0, 5, 8][run.placed], to = [5, 8, 9][run.placed];
+  for (let c = 0; c < COLS; c++) if (!!run.grid[r][c] !== (c < from)) return null;
+  const out = []; for (let c = from; c < to; c++) out.push([c, r]); return out;
+}
+// Help, never the reverse. When the stack is high, or the run is well short of the player's best wave, the shape that joins
+// NEXT is one that can finish the most rows where the board stands. With the stack high and nothing able to finish a row,
+// it is one of the four small shapes. These come on top of the bag, which is left as it was, so no awkward shape is saved
+// up for later, and NEXT shows what really comes.
+let HELP_ON = true;
+const HELP_STACK = 0.7, HELP_UNDER = 3;
+function stackRows() { for (let r = 0; r < ROWS; r++) if (run.grid[r].some(c => c)) return ROWS - r; return 0; }
+function needHelp() { if (!HELP_ON) return 0; return stackRows() >= ROWS * HELP_STACK ? 2 : run.wave <= save.best - HELP_UNDER ? 1 : 0; }
+function bestRows(t) {       // the most rows shape t can finish with a straight drop, in any turn and column
+  const p = {t, rot: 0, x: 0, y: 0}, n = PIECES[t].n; let best = 0;
+  for (let rot = 0; rot < 4; rot++) for (let x = -n; x < COLS; x++) {
+    let y = -n; if (!fits(p, rot, x, y)) continue;
+    while (fits(p, rot, x, y + 1)) y++;
+    const add = {}; let ok = true;
+    for (const c of cellsOf(p, rot, x, y)) { if (c[1] < 0) { ok = false; break; } add[c[1]] = (add[c[1]] || 0) + 1; }
+    if (!ok) continue;
+    let rows = 0; for (const r in add) { let f = add[r]; for (let c = 0; c < COLS; c++) if (run.grid[r][c]) f++; if (f === COLS) rows++; }
+    if (rows > best) best = rows;
+  }
+  return best;
+}
+const SMALL = [7, 2, 0, 3];      // single, pair, bar of three, corner
+function kindPick() {            // a shape index, or -1 when help has nothing better than the bag
+  let top = 0, pick = -1, ties = 0;
+  for (let t = 0; t < PIECES.length; t++) { const n = bestRows(t); if (n > top) { top = n; pick = t; ties = 1; } else if (n === top && n > 0 && Math.random() < 1 / ++ties) pick = t; }
+  return pick >= 0 ? pick : needHelp() === 2 ? SMALL[irnd(SMALL.length)] : -1;
+}
 function makeNext() {
   if (!run.bag.length) run.bag = shuffle(PIECES.map((_, i) => i));
   run.count++;
-  const t = run.bag.pop(), nc = PIECES[t].c.length;
+  const kind = needHelp() ? kindPick() : -1, t = kind >= 0 ? kind : run.bag.pop(), nc = PIECES[t].c.length;
   let sp = null;
-  if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && Math.random() < 0.35) sp = {i: irnd(nc), k: 9};   // a super-spin block, every so often
+  if (run.first && run.count === 6 && !wheelOnScreen()) sp = {i: irnd(nc), k: 9};                                           // a new player meets the wheel early
+  else if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && Math.random() < 0.35) sp = {i: irnd(nc), k: 9};   // a super-spin block, every so often
   else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(nc), k: run.spCycle.pop()}; }   // every third shape carries special ammo
   return {t, sp};
 }
@@ -422,15 +477,22 @@ function lockPiece(hard) {
   if (!save.tut) { save.tut = 1; persist(); }
   if (over) { jam(); return; }
   const rows = []; for (let r = 0; r < ROWS; r++) if (run.grid[r].every(c => c)) rows.push(r);
-  if (rows.length) { run.clearing = {rows, t: 0}; sfx.line(rows.length); for (const r of rows) stars(BX + COLS * CELL / 2, BY + r * CELL + CELL / 2, 5, 220, 15, COLS * CELL * 0.45); }
-  else spawnPiece();
+  if (rows.length) {
+    run.streak++; run.miss = 0; if (run.streak > run.streakBest) run.streakBest = run.streak;
+    if (run.first && save.stat.first < 0) save.stat.first = Math.round(run.t * 10) / 10;
+    run.clearing = {rows, t: 0}; sfx.line(rows.length, run.streak); for (const r of rows) stars(BX + COLS * CELL / 2, BY + r * CELL + CELL / 2, 5, 220, 15, COLS * CELL * 0.45);
+  } else { if (run.streak > 0 && ++run.miss > STREAK_GRACE) { run.streak = 0; run.miss = 0; } spawnPiece(); }   // a streak outlives two shapes that clear nothing
 }
 const CLEAR_T = 0.3;
 function finishClear() {
   const rows = run.clearing.rows, n = rows.length; run.clearing = null; run.lines += n;
   const tx = hero.x + 6, ty = hero.y + 26;
   let k = 0;
-  const total = ROW_AMMO[Math.min(5, n)] + run.clip * n;
+  const base = ROW_AMMO[Math.min(5, n)] + run.clip * n, step = Math.min(STREAK_CAP, STREAK_STEP * (run.streak - 1));
+  const extra = step > 0 ? Math.round(base * step) : 0;                                                         // the streak's share
+  const perfect = run.grid.every((row, r) => rows.indexOf(r) >= 0 || row.every(c => !c)) ? PERFECT_DARTS : 0;    // nothing left on the board
+  const total = base + extra + perfect;
+  if (extra + perfect > 0) streakCharge(extra + perfect);
   for (const r of rows) {
     const y = BY + r * CELL + CELL / 2;
     for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp === 9) { run.wheelQ++; stars(BX + c * CELL + CELL / 2, y, 6, 240, 16); } else if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
@@ -439,6 +501,8 @@ function finishClear() {
   const top = rows[0];
   floats.push({s: '+' + total, icon: 'ic_dart', x: BX + COLS * CELL / 2, y: BY + top * CELL + CELL / 2, t: 0, life: 0.9, col: '#ffffff', size: 24, rise: 26});
   if (n >= 2) floats.push({s: ROW_WORD[Math.min(5, n)], x: BX + COLS * CELL / 2, y: BY + top * CELL - 16, t: 0, life: 0.9, col: '#ffcf40', size: 22, rise: 26});
+  if (run.streak >= 2) floats.push({s: 'STREAK x' + run.streak, x: BX + COLS * CELL / 2, y: BY + top * CELL - (n >= 2 ? 40 : 16), t: 0, life: 1, col: '#9be7ff', size: 19, rise: 26});
+  if (perfect) { setBanner('PERFECT!', '#ffcf40', 1.2); play('star', 0.7, 1.2); stars(BX + COLS * CELL / 2, BY + ROWS * CELL - CELL, 14, 260, 17, COLS * CELL * 0.45); }
   // remove the rows
   for (const r of rows) { run.grid.splice(r, 1); run.grid.unshift(new Array(COLS).fill(null)); }
   // no new shape here: boardUpdate brings the next one down once the volley is spent
@@ -447,7 +511,7 @@ function finishClear() {
 function jam() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell) debris.push({s: 'blk_grey', x: BX + c * CELL + CELL / 2, y: BY + r * CELL + CELL / 2, vx: rnd(-70, 70), vy: rnd(-260, -60), rot: 0, vr: rnd(-5, 5), t: -rnd(0, 0.12)}); }
   if (run.grid.some(r => r.some(c => c && c.sp === 9))) run.wheelMark = run.spawned;   // a wheel block lost in the jam counts as used
-  run.jams = (run.jams || 0) + 1; run.grid = emptyGrid(); run.holdT = 0.9; run.dropT = 0; run.lockT = 0;
+  run.jams = (run.jams || 0) + 1; run.streak = 0; run.miss = 0; run.grid = emptyGrid(); run.holdT = 0.9; run.dropT = 0; run.lockT = 0;
   if (run.piece) { const at = spawnAt(run.piece.t); run.piece.x = at.x; run.piece.y = at.y; run.piece.rot = 0; }
   else spawnPieceQuiet();
   sfx.jam(); setBanner('JAMMED!', '#ff7a59', 1.1); if (!CALM) shake = 8;
@@ -509,6 +573,21 @@ function freeDarts(darts) {
     for (const k of more) run.spawnList.push(k); run.waveTotal += more.length;
   } else run.debt = (run.debt || 0) + darts;                   // between waves: the next wave is that much bigger
 }
+// A streak, or a board cleared right down, pays extra darts, and those are paid for the same quiet way: extra zombies, worth
+// STREAK_TAX times the walkers those darts could stop on paper. 1.6 is where 2,000 bot runs with the streak get as far as
+// 2,000 without it: the darts come at once and the zombies at the end of the wave, so paper value alone falls short.
+// Fractions carry over (run.owe), so many small bonuses cost what one big one does. A streak looks and sounds better and
+// leaves a run as hard as it was.
+const STREAK_GRACE = 2, STREAK_CAP = 0.5;
+let STREAK_STEP = 0.1, STREAK_TAX = 1.6, PERFECT_DARTS = 20;
+function streakCharge(darts) {
+  if (ph === 'play' && run.waveTotal > 0 && run.hp > 0) {
+    run.owe += STREAK_TAX * darts * run.dmg / (ZTYPE.w.hp * waveHp(run.wave));
+    const whole = Math.floor(run.owe); if (whole < 1) return;
+    run.owe -= whole; const more = horde(run.wave, whole, run.wave < 6 ? 0 : 99);
+    for (const k of more) run.spawnList.push(k); run.waveTotal += more.length;
+  } else run.debt = (run.debt || 0) + darts * STREAK_TAX / DART_TAX;
+}
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
   const hp = Math.round(T.hp * waveHp(n) * (T.boss ? 1 + 0.6 * (n / 5 - 1) : 1));
@@ -524,7 +603,7 @@ function waveClear() {
 }
 function openDraft() {
   const pool = shuffle(UPG.filter(u => (run.upg[u.id] || 0) < u.max && !(u.id === 'heal' && run.hp > run.maxHp * 0.85) ));
-  run.cards = pool.slice(0, 3); ph = 'draft'; run.phT = 0; run.rerolled = false; sfx.card();
+  run.cards = pool.slice(0, 3); ph = 'draft'; run.phT = 0; run.rerolled = false; sfx.card(); if (ADS.canReward()) statAd('new-cards', 0);
   input.left = input.right = input.down = false; input.touch = null;
 }
 function pickCard(i) {
@@ -596,7 +675,7 @@ function hurtHero(d) {
 // rewarded: one revive per run, offered when the shooter runs out of health; it lapses by itself after a few seconds
 const REVIVE_T = 7;
 function openRevive() {
-  run.backPh = ph; run.backT = run.phT; ph = 'revive'; run.phT = 0; run.ha = {k: 'die', t: 0}; play('deny', 0.6, 0.8);
+  statAd('revive', 0); run.backPh = ph; run.backT = run.phT; ph = 'revive'; run.phT = 0; run.ha = {k: 'die', t: 0}; play('deny', 0.6, 0.8);
   for (const z of zombies) { z.swing = 0; z.flash = 0; }
   input.left = input.right = input.down = false; input.touch = null;
 }
@@ -612,7 +691,10 @@ function doRevive() {
 function endRun() {
   scr = 'over'; ph = 'play'; run.overT = 0; if (run.ha.k !== 'die') run.ha = {k: 'die', t: 0}; sfx.lose(); for (const z of zombies) { z.frozen = 0; z.burn = 0; z.swing = 0; z.flash = 0; }
   for (const c of coinsFx) run.coins += c.v; coinsFx.length = 0;   // coins still in the air count
-  save.bank += run.coins; if (run.wave > save.best) { save.best = run.wave; run.newBest = true; } persist();
+  save.bank += run.coins; if (run.wave > save.best) { save.best = run.wave; run.newBest = true; }
+  const st = save.stat; st.runs++; st.secs += Math.round(run.t); st.last.push([run.wave, Math.round(run.t)]); while (st.last.length > 20) st.last.shift();
+  if (run.streakBest > st.streak) st.streak = run.streakBest;
+  persist();
   input.left = input.right = input.down = false; input.touch = null;
 }
 function damage(z, d, col) {
@@ -842,7 +924,7 @@ function update(dt) {
   fxUpdate(dt);
   if (!run) return;
   danceTick();
-  if (scr === 'over') { run.overT += dt; run.ha.t += dt; for (const z of zombies) { z.at += dt; if (z.dead) { z.dt += dt; } } zombies = zombies.filter(z => !(z.dead && z.dt > 0.95)); return; }
+  if (scr === 'over') { run.overT += dt; run.ha.t += dt; if (!run.dblSeen && doubleShown()) { run.dblSeen = true; statAd('double-coins', 0); } for (const z of zombies) { z.at += dt; if (z.dead) { z.dt += dt; } } zombies = zombies.filter(z => !(z.dead && z.dt > 0.95)); return; }
   if (scr !== 'play') return;
   run.t += dt;
   if (ph === 'draft') { run.phT += dt; run.ha.t += dt; return; }
@@ -850,7 +932,9 @@ function update(dt) {
   if (run.wheel) { wheelUpdate(dt); return; }
   if ((run.wheelQ > 0 || run.goldQ > 0) && !run.clearing) { startWheel(); return; }
   if (ph === 'clear') { run.phT += dt; boardUpdate(dt); battleUpdate(dt); if (run.phT > 1.5) openDraft(); return; }
+  if (run.goldSeen !== visit() && goldReady()) { run.goldSeen = visit(); statAd('golden-spin', 0); }
   turboTick(dt); boardUpdate(dt); if (scr !== 'play') return;
+  if (run.first && run.placed === 0) return;      // a new player's first wave waits for the first shape to land
   battleUpdate(dt);
 }
 
@@ -1191,6 +1275,14 @@ function drawCabinet() {
 function drawBoard() {
   const bw = COLS * CELL, bh = ROWS * CELL;
   well(BX - 5, BY - 5, bw + 10, bh + 10, 9);
+  if (scr === 'play' && run.streak > 0) {      // streak meter, on the rim above the board
+    const lit = Math.min(5, run.streak - 1), x0 = BX + 1, y0 = BY - 15.5;
+    ctx.save(); if (run.miss > 0) ctx.globalAlpha = 0.55;
+    dtxt('STREAK', x0, y0 + 4.5, 10, '#dfe2ff', 'left');
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = i < lit ? '#9be7ff' : 'rgba(255,255,255,.2)'; rr(x0 + 44 + i * 12, y0, 9.5, 8, 3); ctx.fill(); }
+    if (run.streak >= 2) dtxt('x' + run.streak, x0 + 44 + 5 * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
+    ctx.restore();
+  }
   ctx.fillStyle = GRID; for (let r = 1; r < ROWS; r++) ctx.fillRect(BX + 2, BY + r * CELL - 0.5, bw - 4, 1); for (let c = 1; c < COLS; c++) ctx.fillRect(BX + c * CELL - 0.5, BY + 2, 1, bh - 4);
   const cl = run.clearing;
   for (let r = 0; r < ROWS; r++) {
@@ -1203,6 +1295,12 @@ function drawBoard() {
       if (u < 0.3) { ctx.fillStyle = '#ffffff'; rr(x + 1, y + 1, CELL - 2, CELL - 2, 5); ctx.fill(); }
       else { const s = CELL * (1 - (u - 0.3) / 0.7); if (s > 1) drawCell(cell, x + (CELL - s) / 2, y + (CELL - s) / 2, s); }
     }
+  }
+  const tg = !cl && scr === 'play' ? firstTarget() : null;      // the opening: where this shape goes
+  if (tg) {
+    ctx.save(); ctx.globalAlpha = CALM ? 0.85 : 0.6 + 0.35 * Math.sin(time * 6); ctx.strokeStyle = '#ffcf40'; ctx.lineWidth = 3; ctx.fillStyle = 'rgba(255,207,64,.2)';
+    for (const [cx, cy] of tg) { rr(BX + cx * CELL + 2.5, BY + cy * CELL + 2.5, CELL - 5, CELL - 5, 5); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
   }
   const p = run.piece;
   if (p && !cl) {
@@ -1336,7 +1434,7 @@ function drawAdOverlay() {
 }
 function drawHint() {
   if (save.tut || run.placed > 0 || run.t < 0.4 || run.wheel) return;
-  const cx = BX + COLS * CELL / 2, y = BY + ROWS * CELL - 96, w = COLS * CELL - 30;
+  const cx = BX + COLS * CELL / 2, y = BY + ROWS * CELL - 96 - (run.first ? CELL + 12 : 0), w = COLS * CELL - 30;
   panel(cx - w / 2, y, w, 82, 14, '#ffffff');
   const items = input.keys ? [['← →', 'MOVE'], ['↑', 'TURN'], ['SPACE', 'DROP']] : [['DRAG', 'MOVE'], ['TAP', 'TURN'], ['FLICK ↓', 'DROP']];
   items.forEach((it, i) => { const x = cx + (i - 1) * (w / 3 - 4); dtxt(it[0], x, y + 30, 17, OUT); txt(it[1], x, y + 55, 12, '#7b7b92'); });
@@ -1480,17 +1578,27 @@ function drawPeek(i) {
   ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; rr(r[0], r[1], r[2], r[3], 11); ctx.stroke();
 }
 const worldRect = i => { const r = R_PLAY(), w = 86, g = 7, x0 = W / 2 - (4 * w + 3 * g) / 2; return [x0 + i * (w + g), r[1] + 96, w, 32]; };
-const R_MENU = () => { const r = R_AGAIN(); return [W / 2 - 62, r[1] + 68, 124, 36]; };
+const R_MENU = () => { const r = R_AGAIN(); return doubleShown() || (run && run.doubled) ? [W / 2 + 36, r[1] + 68, 102, 36] : [W / 2 - 62, r[1] + 68, 124, 36]; };   // WORLDS keeps its place once the coins are doubled
+// rewarded: the coins of the run that just ended are banked a second time; once a run
+const R_DOUBLE = () => { const r = R_AGAIN(); return [W / 2 - 138, r[1] + 65, 164, 42]; };
+function doubleShown() { return scr === 'over' && run.overT > 0.9 && !run.doubled && run.coins > 0 && ADS.canReward(); }
+function askDouble() {
+  if (!doubleShown() || paused) return;
+  ADS.rewarded('double-coins').then(ok => { if (ok && scr === 'over' && !run.doubled) { run.doubled = true; save.bank += run.coins; run.coins *= 2; bump.coin = 1; persist(); sfx.coin(); play('star', 0.6); } });
+}
 const R_AGAIN = () => [W / 2 - 110, LB + 24 + 62 + 30 * 4 + 18 + (run && run.newBest ? 52 : 22), 220, 60];
 function drawResult() {
   drawCabinet();
   const top = LB + 24;
   otxt('OVERRUN!', W / 2, top + 30, 40, '#ff7a59', OUT, 9);
-  const rows = [['ic_star', 'Wave reached', String(run.wave)], ['fx_star', 'Zombies stopped', String(run.kills)], ['ic_coin', 'Coins banked', String(run.coins)], ['blk_blue', 'Rows cleared', String(run.lines)]];
+  const rows = [['ic_star', 'Wave reached', String(run.wave)], ['fx_star', 'Zombies stopped', String(run.kills)], ['ic_coin', run.doubled ? 'Coins banked, doubled' : 'Coins banked', String(run.coins)], ['blk_blue', 'Rows cleared', String(run.lines)]];
   panel(40, top + 62, W - 80, 30 * rows.length + 18, 16, '#ffffff');
   rows.forEach((r, i) => { const y = top + 62 + 24 + i * 30; spr(r[0], 66, y, 20); txt(r[1], 86, y + 1, 15, '#5b5b6e', 'left'); dtxt(r[2], W - 62, y + 1, 18, OUT, 'right'); });
   if (run.newBest) otxt('NEW BEST!', W / 2, top + 62 + 30 * rows.length + 42, 22, '#ffcf40', OUT, 5);
-  if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('WORLDS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT); }
+  if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('WORLDS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT);
+    if (doubleShown()) { const d = R_DOUBLE(); button(d, '', '#ffcf40', 18); spr('ic_coin', d[0] + 22, d[1] + 20, 21); dtxt('2x COINS', d[0] + 76, d[1] + 20.5, 16, OUT); adTag(d[0] + d[2] - 28, d[1] + 20); }
+    else if (run.doubled) { const d = R_DOUBLE(); ctx.fillStyle = 'rgba(255,255,255,.16)'; rr(d[0], d[1], d[2], d[3] - 3, 15); ctx.fill(); spr('ic_coin', d[0] + 30, d[1] + 20, 19); dtxt('DOUBLED', d[0] + 92, d[1] + 20.5, 16, '#ffffff'); }
+  }
 }
 const shopTabs = () => premiumOffer() || save.premium ? ['BOOSTS', 'SKINS', 'MOVES', 'PREMIUM'] : ['BOOSTS', 'SKINS', 'MOVES'];
 const tabRect = i => { const n = shopTabs().length, g = n > 3 ? 6 : 8, w = (W - 28 - (n - 1) * g) / n; return [14 + i * (w + g), LB + 56, w, 28]; };
@@ -1575,7 +1683,7 @@ function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
   if (!ready) { drawLoading(); return; }
-  if (scr === 'menu' || scr === 'shop') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); if (scr === 'shop') drawShop(); else drawMenu(); drawHUD(); drawAdOverlay(); return; }
+  if (scr === 'menu' || scr === 'shop') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); if (scr === 'shop') drawShop(); else drawMenu(); drawHUD(); if (statsOpen && scr === 'menu') drawStats(); drawAdOverlay(); return; }
   drawLane();
   if (scr === 'over' && run.overT > 0.7) drawResult();
   else if (ph === 'revive') drawRevive();
@@ -1588,6 +1696,20 @@ function draw() {
 }
 
 // ---------- input
+const R_BEST = () => { const r = R_PLAY(); return [W / 2 - 80, r[1] + 65, 160, 30]; };
+function drawStats() {
+  const s = save.stat, x = 24, w = W - 48, y = LT + 16, lh = 21;
+  ctx.fillStyle = 'rgba(53,53,65,.62)'; ctx.fillRect(0, 0, W, H);
+  const took = id => { const a = s.ads[id] || [0, 0]; return a[1] + ' of ' + a[0]; };
+  const rows = [['Days played', String(s.days)], ['Runs', String(s.runs)], ['Play time', Math.round(s.secs / 60) + ' min'], ['Best wave', String(save.best)], ['Best streak', s.streak ? 'x' + s.streak : '-'],
+    ['First row cleared after', s.first < 0 ? '-' : s.first + ' s'], ['Ads at least', AD_GAP[adTier()] + ' s apart'], ['Ads between runs and worlds', String((s.ads.interstitial || [0, 0])[1])],
+    ['Revive taken', took('revive')], ['New cards taken', took('new-cards')], ['Gold spin taken', took('golden-spin')], ['Double coins taken', took('double-coins')]];
+  const hh = 52 + lh * rows.length + 50;
+  panel(x, y, w, hh, 16, '#ffffff'); dtxt('STATS', W / 2, y + 26, 22, OUT);
+  rows.forEach((r, i) => { const yy = y + 56 + i * lh; txt(r[0], x + 18, yy, 13.5, '#5b5b6e', 'left'); dtxt(r[1], x + w - 18, yy, 14.5, OUT, 'right'); });
+  const yb = y + 56 + rows.length * lh + 4; txt('Last runs, wave reached', x + 18, yb, 12, '#7b7b92', 'left'); dtxt(s.last.slice(-10).map(r => r[0]).join('  ') || '-', x + 18, yb + 19, 13.5, OUT, 'left');
+  txt('tap to close', W / 2, y + hh + 20, 13, '#ffffff');
+}
 function setPaused(v) { paused = v; if (ac) { try { v ? ac.suspend() : ac.resume(); } catch (e) {} } }
 function setMuted(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : 0.6; }
 function toggleMute() { setMuted(!muted); }
@@ -1604,6 +1726,8 @@ function onDown(p, id) {
     return;
   }
   if (scr === 'menu') {
+    if (statsOpen) { statsOpen = false; sfx.ui(); return; }
+    if (hit(p, R_BEST())) { const t = now(); statTaps = statTaps.filter(x => t - x < 3); statTaps.push(t); if (statTaps.length >= 5) { statTaps = []; statsOpen = true; sfx.ui(); } return; }
     if (hit(p, R_NOADS)) { tapNoAds(); return; }
     if (hit(p, R_SHOP())) { sfx.ui(); scr = 'shop'; return; }
     if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
@@ -1612,7 +1736,7 @@ function onDown(p, id) {
   }
   if (paused) { setPaused(false); return; }
   if (scr === 'play' && hit(p, R_PAUSE)) { setPaused(true); return; }
-  if (scr === 'over') { if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); afterAd(startRun); } else if (run.overT > 0.9 && hit(p, R_MENU())) { sfx.ui(); afterAd(() => { scr = 'menu'; }); } return; }
+  if (scr === 'over') { if (doubleShown() && hit(p, R_DOUBLE())) askDouble(); else if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); afterAd(startRun); } else if (run.overT > 0.9 && hit(p, R_MENU())) { sfx.ui(); afterAd(() => { scr = 'menu'; }); } return; }
   if (ph === 'revive') { if (hit(p, R_REVIVE())) askRevive(); else if (run.phT > 0.5 && hit(p, R_NOREVIVE())) endRun(); return; }
   if (ph === 'draft') { if (hit(p, R_REFRESH())) { refreshBoosts(); return; } if (adRefresh() && hit(p, R_REROLL())) { askReroll(); return; } for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
   if (p.y < LB) return;
@@ -1648,6 +1772,7 @@ addEventListener('keydown', e => {
   const k = e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].indexOf(k) >= 0) e.preventDefault();
   if (ADS.busy) return;
+  if (statsOpen) { if (k === 'Escape' || k === ' ' || k === 'Enter') statsOpen = false; return; }
   input.keys = true;
   if (k === 'ArrowLeft' || k === 'a') input.left = true; else if (k === 'ArrowRight' || k === 'd') input.right = true; else if (k === 'ArrowDown' || k === 's') input.down = true;
   if (e.repeat) return;
@@ -1665,6 +1790,7 @@ addEventListener('keydown', e => {
   else if (k === 'm') toggleMute();
   else if (k === 't') { if (turboShown()) turboStart(); }
   else if (k === 'g') askGold();
+  else if (k === 'c') askDouble();
   else if (k === 'r') { if (scr === 'play' && ph === 'draft') { if (run.coins >= REFRESH_COST) refreshBoosts(); else askReroll(); } }
 });
 addEventListener('keyup', e => { const k = e.key; if (k === 'ArrowLeft' || k === 'a') input.left = false; else if (k === 'ArrowRight' || k === 'd') input.right = false; else if (k === 'ArrowDown' || k === 's') input.down = false; });
@@ -1678,6 +1804,7 @@ let last = 0;
 function frame(ts) {
   const dt = last ? Math.min(0.034, Math.max(0, (ts - last) / 1000)) : 0; last = ts;
   if (!manual) ADS.tick(dt);
+  if (ready && !booted) { booted = true; if (isNew() && !manual && scr === 'menu') startRun(); }      // a new player goes straight into a run
   if (!paused && !ADS.busy && ready && !manual) update(dt);
   draw();
   const yt = ADS.yt(); if (yt) { try { if (!ytFirst) { ytFirst = true; yt.game.firstFrameReady(); } if (ready && !ytReady) { ytReady = true; yt.game.gameReady(); } } catch (e) {} }
@@ -1694,9 +1821,11 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { get time() { return time; }, TURBO_WAVES, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
+window.__bs = { get time() { return time; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
+  STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
+  get HELP_ON() { return HELP_ON; }, set HELP_ON(v) { HELP_ON = v; }, get statsOpen() { return statsOpen; }, set statsOpen(v) { statsOpen = v; }, TURBO_WAVES, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
   skinReady(id) { return id === 'classic' || !!SKIN_IMG[id]; }, get DANCE_LIST() { return DANCE_LIST; }, get DANCE_DUR() { return DANCE_DUR; }, ZTYPE, dartTax, DART_TAX, freeDarts, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
-  get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
+  get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get floats() { return floats; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
   set manual(v) { manual = v; }, step(dt) { if (!ADS.busy) update(dt); }, draw,

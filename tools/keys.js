@@ -1,3 +1,4 @@
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const site = process.argv[2], out = process.argv[3];
@@ -9,7 +10,7 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })).newPage();
   const errs = []; page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push(e.message));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready');
+  await page.addInitScript(SEED); await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready');
   await page.keyboard.press('Enter'); await page.waitForTimeout(800);
   const g = () => page.evaluate(() => { const r = window.__bs.run, p = r.piece; return { scr: window.__bs.scr, x: p && p.x, y: p && p.y, rot: p && p.rot, placed: r.placed }; });
   const a = await g();

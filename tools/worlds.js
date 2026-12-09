@@ -1,4 +1,5 @@
 // Usage: node worlds.js <site-dir> <out-dir>   screenshots of the wheel, every super and every world
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const site = process.argv[2], out = process.argv[3];
@@ -10,7 +11,7 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
   const errs = []; page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push('PAGEERROR ' + e.message)); page.on('requestfailed', r => errs.push('REQFAIL ' + r.url()));
-  await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.waitForTimeout(300);
+  await page.addInitScript(SEED); await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.waitForTimeout(300);
   await page.evaluate(() => { const bs = window.__bs; bs.save.unl = [1, 1, 0, 0]; bs.manual = true; bs.draw(); });
   await page.screenshot({ path: path.join(out, 'a_menu.png') });
   const step = (s) => page.evaluate((s) => { const bs = window.__bs; for (let i = 0; i < Math.round(s * 60); i++) bs.step(1 / 60); bs.draw(); }, s);

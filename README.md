@@ -16,6 +16,11 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
 - The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows the shooter standing in its scenery, and its three own supers; a locked card shows the wave that opens it.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
+- First launch: a new player gets no menu. A run starts in the Backyard, the first three shapes are fixed (bar of five, bar of three, single) with gold outlines on the bottom row showing where each goes, and together they clear one row. No zombie comes before the first shape lands, and the sixth shape of that run carries a super-spin block. From the second visit on, the menu comes first.
+- Clear streak: each shape that clears a row adds a step; a streak outlives two shapes that clear nothing and resets on the third, or on a jam. From the second step each clear pays 10% more darts per step, up to 50%, with a rising pitch, a STREAK float and a meter on the rim above the board. A clear that leaves the board empty pays 20 more darts and a PERFECT banner.
+- Streak and PERFECT darts are charged for, quietly, like free darts: extra zombies worth 1.6 times the walkers those darts could stop on paper, with fractions carried from clear to clear. 1.6 is where 2,000 bot runs with the streak get as far as 2,000 without it (mean wave 9.5 both ways), so a streak leaves a run as hard as it was.
+- Help, never the reverse: when the stack reaches 70% of the board's height, or the run is three or more waves short of the player's best, the shape that joins NEXT is one that can finish the most rows where the board stands; with the stack high and nothing able to finish a row it is a single, pair, bar of three or corner. These come on top of the bag, which is left as it was. In bot runs a new player's result does not move; a run far under its best gets about half a wave further.
+- Counters are kept in the save and sent nowhere: days played, runs, play time, wave and length of the last 20 runs, each ad offer shown and taken, best streak, seconds to the first row cleared. Five taps on the BEST WAVE line of the menu open a stats screen; `window.BlockShooter.stats()` returns a copy.
 
 Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space, P to pause, M to mute.
 
@@ -46,8 +51,8 @@ All ad calls go through one adapter (`ADS` in the source). It picks a provider w
 
 Placements:
 
-- Rewarded, only on a tap of a button that carries the AD tag: revive (once per run, `revive`), golden spin (once per world, a wheel of the rank 4 and 5 supers, `golden-spin`), new upgrade cards (once per pick, `new-cards`).
-- Interstitial: at a world change and between runs. Never in the first minute and never within two minutes of another ad.
+- Rewarded, only on a tap of a button that carries the AD tag: revive (once per run, `revive`), golden spin (once per world, a wheel of the rank 4 and 5 supers, `golden-spin`), new upgrade cards (once per pick, `new-cards`), double coins on the results screen (once per run, the run's coins are banked a second time, `double-coins`).
+- Interstitial: at a world change and between runs. Never in the first minute, and never closer to another ad than the gap for how often the player comes back: 120 seconds under 10 runs, 90 seconds from 10 runs or 2 days played, 60 seconds from 40 runs or 7 days played. The slots are the same for everyone.
 - While an ad is up the game is paused and silent.
 
 Remove ads is one saved switch (`save.noAds`). When on, interstitials never run and the rewarded perks are given without an ad (the tag reads FREE). A host sets it with `window.BSAds.noAds` at load or `BlockShooter.setNoAds(true)`. The menu shows a REMOVE ADS button only when the host offers a purchase (`BSAds.purchaseNoAds()` resolving `true`), or in test mode, where the button just flips the switch.
@@ -100,6 +105,8 @@ node tools/coins.js "$PWD/site" /tmp/coins            # boost refresh, bank, sho
 node tools/locker.js "$PWD/site" /tmp/locker          # skins and moves: buying, wearing, switching, saving
 node tools/premium.js "$PWD/site" /tmp/premium        # Turbo Mode and the Premium unlock, with a mock host
 node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
+node tools/phase1.js "$PWD/site" /tmp/phase1          # first launch, streak and its charge, help, double coins, counters, ad gap
+node tools/bot10.js "$PWD/site" 2000 1500 '[{"name":"plain","step":0,"tax":1.6,"perfect":0,"help":0},{"name":"as built","step":0.1,"tax":1.6,"perfect":20,"help":1}]'   # balance passes side by side
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 ```
@@ -140,3 +147,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 11. Locker: seven more skins and five of the eight dance moves are unlocked with banked coins, on two new tabs of the shop.
 12. Turbo Mode: blocks keep falling while he fires, three waves at a time. Premium: one unlock for everything, sold through the host.
 13. Shape set widened from seven to thirteen: brick, pair, single, squares of two and three, long tee, big corner and cup join the earlier shapes; no bar of four, hooks or zigzags; colours reassigned.
+14. First launch straight into a scripted opening; clear streak and PERFECT, charged so difficulty does not move; help-only shape order; double coins on the results screen; counters with a hidden stats screen; ad gap by play frequency.
