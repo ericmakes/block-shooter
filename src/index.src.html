@@ -138,10 +138,10 @@ const UPG = [
 // banked, and the bank buys permanent boosts in the shop on the menu.
 const REFRESH_COST = 10;
 const SHOP = [
-  {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [40, 80, 120, 160, 200], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
-  {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [30, 60, 90, 120, 150], desc: l => 'Start with ' + 10 * l + ' darts'},
-  {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [50, 100, 150, 200, 250], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
-  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [500], desc: l => 'Blocks fall while he shoots, 3 waves a go'},
+  {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [50, 150, 400, 800, 1400], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
+  {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [40, 120, 300, 600, 1000], desc: l => 'Start with ' + 10 * l + ' darts'},
+  {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [60, 150, 350, 700, 1200], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [2000], desc: l => 'Blocks fall while he shoots, 3 waves a go'},
 ];
 const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
 // Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
@@ -184,13 +184,13 @@ function buyShop(i) {
 // A skin is the same shooter on another character of the pack. Its frames are on a sheet of their own (assets/skin_<id>.png,
 // listed under DATA.skins), fetched the first time it is worn; until then the standard frames stand in.
 const SKINS = [
-  {id: 'classic', name: 'CLASSIC', price: 0}, {id: 'violet', name: 'VIOLET', price: 150}, {id: 'grandpa', name: 'GRANDPA', price: 200}, {id: 'pirate', name: 'PIRATE', price: 250},
-  {id: 'agent', name: 'AGENT', price: 300}, {id: 'ninja', name: 'NINJA', price: 350}, {id: 'dummy', name: 'DUMMY', price: 400}, {id: 'robot', name: 'ROBOT', price: 500},
+  {id: 'classic', name: 'CLASSIC', price: 0}, {id: 'violet', name: 'VIOLET', price: 300}, {id: 'grandpa', name: 'GRANDPA', price: 600}, {id: 'pirate', name: 'PIRATE', price: 1000},
+  {id: 'agent', name: 'AGENT', price: 1500}, {id: 'ninja', name: 'NINJA', price: 2200}, {id: 'dummy', name: 'DUMMY', price: 3000}, {id: 'robot', name: 'ROBOT', price: 4500},
 ];
 // d: the dance loop (hero_dance<d>_*). The first three are free. An owned move can be switched off, as long as one stays on.
 const MOVES = [
-  {d: 1, name: 'ROBOT', price: 0}, {d: 2, name: 'TWIST', price: 0}, {d: 5, name: 'LETTERS', price: 0}, {d: 0, name: 'DAB', price: 80},
-  {d: 3, name: 'DISCO', price: 100}, {d: 4, name: 'ROCK OUT', price: 120}, {d: 7, name: 'SIDE ROCK', price: 150}, {d: 6, name: 'HIP SWING', price: 200},
+  {d: 1, name: 'ROBOT', price: 0}, {d: 2, name: 'TWIST', price: 0}, {d: 5, name: 'LETTERS', price: 0}, {d: 0, name: 'DAB', price: 150},
+  {d: 3, name: 'DISCO', price: 300}, {d: 4, name: 'ROCK OUT', price: 600}, {d: 7, name: 'SIDE ROCK', price: 1000}, {d: 6, name: 'HIP SWING', price: 1500},
 ];
 function ownsSkin(id) { return id === 'classic' || !!save.premium || !!save.own.s[id]; }
 function ownsMove(d) { const m = MOVES.find(x => x.d === d); return !!m && (m.price === 0 || !!save.premium || !!save.own.m[d]); }

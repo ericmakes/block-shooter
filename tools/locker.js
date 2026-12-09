@@ -42,37 +42,37 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await page.shot('b_skins_new');
 
   // ---- no coins: nothing is bought
-  r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 349; const ok = bs.tapSkin(5); return { ok, bank: bs.save.bank, own: bs.ownsSkin('ninja'), skin: bs.save.skin }; });
-  check('skin: one coin short buys nothing', r.ok === false && r.bank === 349 && !r.own && r.skin === 'classic', r);
+  r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 2199; const ok = bs.tapSkin(5); return { ok, bank: bs.save.bank, own: bs.ownsSkin('ninja'), skin: bs.save.skin }; });
+  check('skin: one coin short buys nothing', r.ok === false && r.bank === 2199 && !r.own && r.skin === 'classic', r);
 
   // ---- buy by tapping the card: charged once, worn at once, and the sheet arrives
-  await page.evaluate(() => { window.__bs.save.bank = 1000; }); await page.tap('lockRect(5)');
+  await page.evaluate(() => { window.__bs.save.bank = 4000; }); await page.tap('lockRect(5)');
   r = await page.evaluate(() => { const bs = window.__bs; return { bank: bs.save.bank, own: bs.ownsSkin('ninja'), skin: bs.save.skin }; });
-  check('skin: tapping the card buys and wears it', r.bank === 650 && r.own && r.skin === 'ninja', r);
+  check('skin: tapping the card buys and wears it', r.bank === 1800 && r.own && r.skin === 'ninja', r);
   await page.waitForFunction('window.__bs.skinReady("ninja")');
   r = await page.evaluate(() => { const bs = window.__bs, a = bs.heroArt('hero_idle0'), b = bs.heroArt('hero_dance6_3'); return { skinFrame: a[0] === bs.DATA.skins.ninja.hero_idle0, dance: b[0] === bs.DATA.skins.ninja.hero_dance6_3, img: !!a[1] && a[1] === b[1] && a[1].width === 2048 }; });
   check('skin: his frames now come from the skin\'s own sheet', r.skinFrame && r.dance && r.img, r);
   await page.step(0.2); await page.shot('c_skins_ninja');
   r = await page.evaluate(() => { const bs = window.__bs; const a = bs.tapSkin(0), s1 = bs.save.skin, b = bs.tapSkin(5); return { a, s1, b, skin: bs.save.skin, bank: bs.save.bank }; });
-  check('skin: switching between owned skins is free', r.a && r.s1 === 'classic' && r.b && r.skin === 'ninja' && r.bank === 650, r);
+  check('skin: switching between owned skins is free', r.a && r.s1 === 'classic' && r.b && r.skin === 'ninja' && r.bank === 1800, r);
 
   // ---- moves: buy, switch off and on, one always stays on
   await page.tap('tabRect(2)'); await page.step(0.3); await page.shot('d_moves');
   await page.tap('lockRect(7)');
   r = await page.evaluate(() => { const bs = window.__bs; return { bank: bs.save.bank, own: bs.ownsMove(6), list: bs.DANCE_LIST.join(',') }; });
-  check('move: tapping the card buys it and it joins the dances, every third turn', r.bank === 450 && r.own && r.list === '6,2,1,6,5', r);
+  check('move: tapping the card buys it and it joins the dances, every third turn', r.bank === 300 && r.own && r.list === '6,2,1,6,5', r);
   await page.step(0.5); await page.shot('e_moves_bought');
   r = await page.evaluate(() => { const bs = window.__bs; const off = bs.tapMove(0), l1 = bs.DANCE_LIST.join(','), on1 = bs.moveOn(1); bs.tapMove(1); bs.tapMove(2); const last = bs.tapMove(7), l2 = bs.DANCE_LIST.join(','); bs.tapMove(0);
     return { off, l1, on1, last, l2, l3: bs.DANCE_LIST.join(','), bank: bs.save.bank }; });
-  check('move: an owned move switches off and on for free', r.off && r.l1 === '6,2,5' && !r.on1 && r.l3 === '6,1' && r.bank === 450, r);
+  check('move: an owned move switches off and on for free', r.off && r.l1 === '6,2,5' && !r.on1 && r.l3 === '6,1' && r.bank === 300, r);
   check('move: the last move left on cannot be switched off', r.last === false && r.l2 === '6', r);
-  r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 79; const ok = bs.tapMove(3); return { ok, own: bs.ownsMove(0), bank: bs.save.bank }; });
-  check('move: one coin short buys nothing', r.ok === false && !r.own && r.bank === 79, r);
+  r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 149; const ok = bs.tapMove(3); return { ok, own: bs.ownsMove(0), bank: bs.save.bank }; });
+  check('move: one coin short buys nothing', r.ok === false && !r.own && r.bank === 149, r);
 
   // ---- it is all still there after a reload
   await page.reload(); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.evaluate(() => { window.__bs.manual = true; });
   r = await page.evaluate(() => { const bs = window.__bs; return { skin: bs.save.skin, ninja: bs.ownsSkin('ninja'), m6: bs.moveOn(6), m2: bs.moveOn(2), list: bs.DANCE_LIST.join(','), bank: bs.save.bank }; });
-  check('saved: skin, moves, switches and coins survive a reload', r.skin === 'ninja' && r.ninja && r.m6 && !r.m2 && r.list === '6,1' && r.bank === 79, r);
+  check('saved: skin, moves, switches and coins survive a reload', r.skin === 'ninja' && r.ninja && r.m6 && !r.m2 && r.list === '6,1' && r.bank === 149, r);
   await page.waitForFunction('window.__bs.skinReady("ninja") && window.__bs.danceReady');
 
   // ---- in a run he wears it: aiming, shooting, dancing
@@ -86,7 +86,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // ---- every skin, worn in the lane and in the shop
   for (const id of ['violet', 'grandpa', 'pirate', 'agent', 'dummy', 'robot']) {
     page = await open('', { width: 390, height: 844 });
-    r = await page.evaluate((id) => { const bs = window.__bs; bs.save.bank = 5000; const i = bs.SKINS.findIndex(k => k.id === id); bs.MOVES.forEach((m, j) => { if (!bs.ownsMove(m.d)) bs.tapMove(j); }); bs.scr = 'shop'; bs.shopTab = 1; return { ok: bs.tapSkin(i), price: bs.SKINS[i].price, bank: bs.save.bank, list: bs.DANCE_LIST.join(',') }; }, id);
+    r = await page.evaluate((id) => { const bs = window.__bs; bs.save.bank = 9000; const i = bs.SKINS.findIndex(k => k.id === id); bs.MOVES.forEach((m, j) => { if (!bs.ownsMove(m.d)) bs.tapMove(j); }); bs.scr = 'shop'; bs.shopTab = 1; return { ok: bs.tapSkin(i), price: bs.SKINS[i].price, bank: bs.save.bank, list: bs.DANCE_LIST.join(',') }; }, id);
     await page.waitForFunction((id) => window.__bs.skinReady(id) && window.__bs.danceReady, id);
     await page.step(1.2); await page.shot('h_' + id);
     check('skin ' + id + ': bought, loaded, all eight moves on', r.ok && r.list === '6,0,2,6,3,7,6,1,5,6,4', r);

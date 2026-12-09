@@ -30,9 +30,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
 
   // =========== Turbo Mode
   let page = await open('');
-  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 499; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 500; const b = bs.buyShop(i);
+  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 1999; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 2000; const b = bs.buyShop(i);
     return { i, a, b, bank: bs.save.bank, own: bs.turboOwned(), price: bs.SHOP[i].price[0], dearest: Math.max(...bs.SHOP.map(x => x.price[x.price.length - 1]), ...bs.SKINS.map(x => x.price), ...bs.MOVES.map(x => x.price)) }; });
-  check('Turbo Mode: 500 coins; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 500, r);
+  check('Turbo Mode: 2,000 coins; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 2000, r);
   await page.step(0.1); await page.shot('a_boosts_turbo_owned');
   await page.context().close();
 
@@ -81,7 +81,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
 
   // test mode: a switch
   page = await open('?ads=test');
-  await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 150; bs.tapSkin(1); bs.scr = 'shop'; }); await page.tap('tabRect(3)'); await page.step(0.1);
+  await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 300; bs.tapSkin(1); bs.scr = 'shop'; }); await page.tap('tabRect(3)'); await page.step(0.1);
   r = await page.evaluate(() => { const bs = window.__bs, b = bs.R_SHOPBACK(), q = bs.R_PREMIUM(), pr = bs.premRect(); return { tab: bs.shopTab, tabs: bs.shopTabs().length, offer: bs.premiumOffer(), fits: b[1] + b[3] <= bs.L.H && q[1] + q[3] <= pr[1] + pr[3] }; });
   check('test mode: the PREMIUM tab opens and fits', r.tab === 3 && r.tabs === 5 && r.offer === 'test' && r.fits, r);
   await page.shot('f_premium_off');

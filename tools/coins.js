@@ -57,7 +57,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await page.evaluate(() => { window.__bs.save.bank = 400; });
   await page.tap('shopRect(0)'); await page.tap('shopRect(1)'); await page.tap('shopRect(1)'); await page.tap('shopRect(2)');
   r = await page.evaluate(() => { const bs = window.__bs; return { bank: bs.save.bank, shop: bs.save.shop, stored: JSON.parse(localStorage.getItem('blockshooter.v1')).shop }; });
-  check('shop: purchases cost the listed prices and are saved', r.bank === 400 - 40 - 30 - 60 - 50 && r.shop.hp === 1 && r.shop.darts === 2 && r.shop.bonus === 1 && r.stored.darts === 2, r);
+  check('shop: purchases cost the listed prices and are saved', r.bank === 400 - 50 - 40 - 120 - 60 && r.shop.hp === 1 && r.shop.darts === 2 && r.shop.bonus === 1 && r.stored.darts === 2, r);
   await page.shot('f_shop_bought');
   r = await page.evaluate(() => { const bs = window.__bs; bs.save.shop.hp = 5; bs.save.bank = 999; const ok = bs.buyShop(0); return { ok, lv: bs.save.shop.hp, bank: bs.save.bank }; });
   check('shop: stops at level 5', r.ok === false && r.lv === 5 && r.bank === 999, r);
