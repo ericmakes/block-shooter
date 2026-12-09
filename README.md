@@ -1,6 +1,6 @@
 # Block Shooter
 
-A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half. The board is nine wide and there are thirteen shapes, from one block to nine: single, pair, bars of three and five, corner of three, big corner, squares of two and three, a three-by-two brick, tee, cup, and a square with a tail and its mirror. Only the small square and the tee are four-block shapes: the bar of four, the hooks and the zigzags are left out on purpose, so the set never adds up to the seven pieces of the best-known falling-block game. No shape has the colour that its look-alike has in that game, and the tee starts stem down. The cup is there for difficulty: with it the balance bots reach a median of wave 10, as they did with the first shape set; without it, wave 13.
+A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half. The board is nine wide and there are thirteen shapes, from one block to nine: single, pair, bars of three and five, corner of three, big corner, squares of two and three, a three-by-two brick, long tee (a tee with a fifth block on one arm), cup, and a square with a tail and its mirror. Only the small square is a four-block shape: the bar of four, the hooks and the zigzags are left out on purpose, so the set never adds up to the seven pieces of the best-known falling-block game. No shape has the colour that its look-alike has in that game. The cup is there for difficulty: with it the balance bots reach a median of wave 9 (10 with the first shape set); without it, wave 14.
 
 - Clearing rows loads darts for the shooter: 10, 21, 34, 49 or 66 for one to five rows at once.
 - Every third shape carries one special block (bomb, fireball or freeze). It pays out when its row clears.
@@ -139,4 +139,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 10. Smaller shooter in the sneak-peek cards. Free darts bring extra zombies worth half the darts, with nothing shown.
 11. Locker: seven more skins and five of the eight dance moves are unlocked with banked coins, on two new tabs of the shop.
 12. Turbo Mode: blocks keep falling while he fires, 30 seconds at a time. Premium: one unlock for everything, sold through the host.
-13. Shape set widened from seven to thirteen: brick, pair, single, squares of two and three, tee, big corner and cup join the earlier shapes; no bar of four, hooks or zigzags; colours reassigned.
+13. Shape set widened from seven to thirteen: brick, pair, single, squares of two and three, long tee, big corner and cup join the earlier shapes; no bar of four, hooks or zigzags; colours reassigned.

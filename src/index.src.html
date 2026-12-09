@@ -79,9 +79,9 @@ const ease = t => 1 - (1 - t) * (1 - t);
 const DATA = /*DATA*/{"frames":{},"hero":{"muzzle":[98.8,-98.1],"height":243},"zombieH":219}/*DATA*/;
 const FR = DATA.frames;
 // The shapes, on a board nine wide: n = box size, c = cells at rotation 0, s = block sprite. Thirteen of them, from one block
-// to nine. Only two are four-block shapes (the small square and the tee): the bar of four, the hooks and the zigzags are left
-// out on purpose, so the set never adds up to the seven pieces of the best-known falling-block game. No shape has the colour
-// that its look-alike has in that game, and the tee starts stem down. The cup is the awkward one: with it the balance bots last about as long as they did with the first shape set.
+// to nine. Only one is a four-block shape (the small square): the tee has a fifth block on one arm, and the bar of four, the hooks
+// and the zigzags are left out on purpose, so the set never adds up to the seven pieces of the best-known falling-block game. No shape has the colour
+// that its look-alike has in that game. The cup is the awkward one: with it the balance bots last about as long as they did with the first shape set.
 const PIECES = [
   {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_yellow'},                              // bar of three
   {n: 3, c: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_blue'},        // brick, three by two
@@ -93,7 +93,7 @@ const PIECES = [
   {n: 1, c: [[0, 0]], s: 'blk_pink'},                                                // single
   {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_red'},                         // square, two by two
   {n: 3, c: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], s: 'blk_orange'},   // square, three by three
-  {n: 3, c: [[0, 0], [1, 0], [2, 0], [1, 1]], s: 'blk_blue'},                        // tee, stem down
+  {n: 4, c: [[0, 1], [1, 1], [2, 1], [3, 1], [1, 2]], s: 'blk_blue'},                // long tee: a tee with one more block on one arm
   {n: 3, c: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], s: 'blk_green'},               // big corner
   {n: 3, c: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},              // cup
 ];
