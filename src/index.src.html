@@ -78,16 +78,16 @@ const ease = t => 1 - (1 - t) * (1 - t);
 // ---------- content
 const DATA = /*DATA*/{"frames":{},"hero":{"muzzle":[98.8,-98.1],"height":243},"zombieH":219}/*DATA*/;
 const FR = DATA.frames;
-// the seven four-cell shapes: n = box size, c = cells at rotation 0, s = block sprite
-// Seven shapes of three, four and five blocks, on a board nine wide.
+// The seven shapes, on a board nine wide: n = box size, c = cells at rotation 0, s = block sprite. Two, three, five or six blocks. None is a four-block shape, and no shape has the colour that a
+// similar-looking piece has in the best-known falling-block game.
 const PIECES = [
-  {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_blue'},                    // bar of three
-  {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_yellow'},          // square
-  {n: 3, c: [[1, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},          // tee
-  {n: 2, c: [[0, 0], [0, 1], [1, 1]], s: 'blk_green'},                   // corner of three
-  {n: 3, c: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], s: 'blk_red'},     // square with a tail
-  {n: 3, c: [[1, 0], [2, 0], [1, 1], [2, 1], [2, 2]], s: 'blk_pink'},    // the same, mirrored
-  {n: 5, c: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]], s: 'blk_orange'},  // bar of five
+  {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_yellow'},                              // bar of three
+  {n: 3, c: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_blue'},        // brick, three by two
+  {n: 2, c: [[0, 0], [1, 0]], s: 'blk_orange'},                                      // pair
+  {n: 2, c: [[0, 0], [0, 1], [1, 1]], s: 'blk_green'},                               // corner of three
+  {n: 3, c: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], s: 'blk_red'},                 // square with a tail
+  {n: 3, c: [[1, 0], [2, 0], [1, 1], [2, 1], [2, 2]], s: 'blk_pink'},                // the same, mirrored
+  {n: 5, c: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]], s: 'blk_purple'},              // bar of five
 ];
 function spawnAt(t) { const d = PIECES[t]; let top = 9; for (const c of d.c) top = Math.min(top, c[1]); return {x: Math.floor((COLS - d.n) / 2), y: -top}; }
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0], [-1, -1], [1, -1]];

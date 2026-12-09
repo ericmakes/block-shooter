@@ -1,6 +1,6 @@
 # Block Shooter
 
-A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half. The board is nine wide and the seven shapes are made of three, four or five blocks.
+A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half. The board is nine wide and the seven shapes are made of two, three, five or six blocks: a bar of three, a three-by-two brick, a pair, a corner of three, a square with a tail and its mirror, and a bar of five. None is a four-block shape, and no shape has the colour that a similar-looking piece has in the best-known falling-block game.
 
 - Clearing rows loads darts for the shooter: 10, 21, 34, 49 or 66 for one to five rows at once.
 - Every third shape carries one special block (bomb, fireball or freeze). It pays out when its row clears.
@@ -139,3 +139,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 10. Smaller shooter in the sneak-peek cards. Free darts bring extra zombies worth half the darts, with nothing shown.
 11. Locker: seven more skins and five of the eight dance moves are unlocked with banked coins, on two new tabs of the shop.
 12. Turbo Mode: blocks keep falling while he fires, 30 seconds at a time. Premium: one unlock for everything, sold through the host.
+13. The square and the tee, the last two four-block shapes, replaced by a three-by-two brick and a pair; colours reassigned.
