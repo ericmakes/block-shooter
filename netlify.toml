@@ -1,8 +1,5 @@
 # Static site: nothing to build, Netlify serves the site/ folder as it is.
+# No cache headers on purpose: Netlify's default makes browsers re-check each file,
+# so a new index.html is never paired with an old sprite sheet.
 [build]
   publish = "site"
-
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=3600"
