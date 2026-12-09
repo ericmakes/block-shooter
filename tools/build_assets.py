@@ -9,6 +9,8 @@ from PIL import Image, ImageDraw, ImageChops, ImageFilter
 import numpy as np
 
 KEN, R3D, PREV, OUTD = sys.argv[1:5]
+M3D = sys.argv[5] if len(sys.argv) > 5 else os.path.join(os.path.dirname(R3D), 'models3d')   # renders of render/job_models.json
+D3D = sys.argv[6] if len(sys.argv) > 6 else os.path.join(os.path.dirname(R3D), 'dance3d')     # renders of render/job_dance.json
 os.makedirs(OUTD, exist_ok=True)
 OUT = (53, 53, 65)
 P2 = os.path.join(KEN, '2D assets')
@@ -89,6 +91,16 @@ for hid in hero_ids:
     ax = (m['ground'][0] - bb[0] + pad) * HS; ay = (m['ground'][1] - bb[1] + pad) * HS
     add('hero_' + hid, scaled(o, HS), ax, ay)
     rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'rendered with three.js (render/drive.js), sticker outline added')
+# dances for when he is not shooting: four loops of six frames, posed by hand in render/job_dance.json
+dmeta = json.load(open(os.path.join(D3D, 'meta.json'))); HEADS = {}
+for hid in hero_ids: m = meta['hero_' + hid]; HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
+for d in range(4):
+    for i in range(6):
+        hid = 'dance%d_%d' % (d, i); im = load(os.path.join(D3D, 'hero_%s.png' % hid)); m = dmeta['hero_' + hid]
+        bb = im.getbbox(); cr = im.crop(bb); o, pad = outline(cr, 9)
+        add('hero_' + hid, scaled(o, HS), (m['ground'][0] - bb[0] + pad) * HS, (m['ground'][1] - bb[1] + pad) * HS)
+        HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
+        rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added')
 m0 = meta['hero_idle0']
 HERO = {'muzzle': [round((m0['muzzle'][0] - m0['ground'][0]) * HS, 1), round((m0['muzzle'][1] - m0['ground'][1]) * HS, 1)], 'height': round(2.7 * 120 * HS, 1)}
 
@@ -170,6 +182,30 @@ tile('sp_rock', 'rock', size=128)
 for n in ('bee_a', 'bee_b'):
     src = os.path.join(NPP, 'Enemies/Double', n + '.png'); im = load(src); im = im.crop(im.getbbox()); add('sp_' + n, scaled(im, 84 / im.width)); rec('sp_' + n, src, 'New Platformer Pack')
 
+# ---------- blocky models made for this game (render/page.html MODELS, render/job_models.json), so the supers match the shooter
+mmeta = json.load(open(os.path.join(M3D, 'meta.json')))
+def model(prefix, src, ids, size, ol, by='h', anchor=None, pack='pipeline', source='render/page.html: boxes and prisms built in three.js', note='made for this game; rendered by render/drive.js, sticker outline added'):
+    """Crop each frame, scale the whole set by one factor (the largest frame's height or width becomes size), add the outline.
+    anchor 'ground': the projected model origin (feet, or the centre for models built on the origin); None: the middle of the sprite."""
+    ims = [(i, load(os.path.join(M3D, '%s_%s.png' % (src, i)))) for i in ids]
+    ref = max((im.crop(im.getbbox()).height if by == 'h' else im.crop(im.getbbox()).width) for _, im in ims); f = size / ref
+    for n, (i, im) in enumerate(ims):
+        bb = im.getbbox(); cr = scaled(im.crop(bb), f); o, pad = outline(cr, ol)
+        name = prefix + (str(n) if len(ids) > 1 else '')
+        if anchor == 'ground': g = mmeta['%s_%s' % (src, i)]['ground']; add(name, o, (g[0] - bb[0]) * f + pad, (g[1] - bb[1]) * f + pad)
+        else: add(name, o)
+        rec(name, source, pack, note)
+F4 = ['0', '1', '2', '3']
+model('yeti', 'yeti', F4, 300, 5, anchor='ground', pack='Blocky Characters', source='3D assets/Blocky Characters/Models/GLB format/character-b.glb',
+      note='the character rig in plain white with a face, fangs, horns, fists and feet added in three.js (render/page.html); rendered by render/drive.js, sticker outline added')
+model('sp_twister', 'twister', F4, 270, 5, anchor='ground')
+model('sp_snow', 'snow', F4, 190, 5, anchor='ground')
+model('sp_saucer', 'saucer', ['still'], 210, 5, by='w')
+model('sp_hole', 'hole', ['still'], 200, 5, anchor='ground')
+model('sp_magma', 'magma', ['still'], 230, 5)
+model('ic_volcano', 'volcano', ['still'], 110, 6)
+model('ic_bolt', 'bolt', ['still'], 120, 6)
+
 # ---------- pack into the atlas
 AW = 2048
 items = sorted(sprites.items(), key=lambda kv: -kv[1][0].height)
@@ -182,7 +218,7 @@ AH = y + rowh
 atlas = Image.new('RGBA', (AW, AH), (0, 0, 0, 0))
 for name, im, px, py in place: atlas.paste(im, (px, py))
 atlas.save(os.path.join(OUTD, 'atlas.png'), optimize=True)
-json.dump({'frames': frames, 'hero': HERO, 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
+json.dump({'frames': frames, 'hero': HERO, 'heads': HEADS, 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
 print('atlas', atlas.size, len(frames), 'frames; hero', HERO, 'zombieH', ZH)
 
 # ---------- lane background, 800 x 640 (drawn bottom-anchored at half size)

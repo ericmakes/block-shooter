@@ -6,7 +6,9 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Every third shape carries one special block (bomb, fireball or freeze). It pays out when its row clears.
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
-- An upgrade is picked after each wave. A boss arrives every fifth wave.
+- A boost is picked after each wave. REFRESH swaps the three boosts on offer for 10 coins, as often as the coins last. A boss arrives every fifth wave.
+- Coins come from zombies. Those left when a run ends are banked and buy permanent boosts in the SHOP on the menu: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
+- With nothing left to fire, the shooter dances: four loops, a new one every three seconds. With darts loaded he keeps the blaster up.
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
 - The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows the shooter standing in its scenery, and its three own supers; a locked card shows the wave that opens it.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
@@ -23,7 +25,7 @@ Every wheel has ten equal wedges, two of each rank. The pick is weighted towards
 | 2 | Bubble Shield (12 seconds without bites), Big Gun (10 seconds of free rapid fire) | | | | |
 | 3 | Lightning (zaps every zombie on screen) | Bee Swarm | Snowball (freezes what it hits) | Magma Wave (sets zombies burning) | Laser Beam |
 | 4 | Mega Missile | Boulder | Blizzard (freezes everything) | Meteor Shower | Black Hole |
-| 5 | Giant Charge | Tornado (tosses zombies) | Giant Snowman (freezes) | Eruption (lava bombs, everything burns) | Flying Saucer (lifts zombies away) |
+| 5 | Giant Charge | Tornado (tosses zombies) | Abominable Snowman (freezes) | Eruption (lava bombs, everything burns) | Flying Saucer (lifts zombies away) |
 
 Rank 1 and 2 have two supers on every wheel and none per world. The weights are `RANK_W` in the source, the gap between wheel blocks is `WHEEL_GAP`.
 
@@ -56,7 +58,7 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 | `src/index.src.html` | The source page. `tools/build_html.py` injects `site/assets/frames.json` into it to make `site/index.html`. |
 | `tools/build_assets.py` | Builds the sprite atlas, lane background, sound set and `provenance.json` from the asset packs. |
 | `tools/test.js`, `worlds.js`, `ads.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, the ad adapter, touch gestures, keyboard. |
-| `render/` | three.js page and driver that render the blocky shooter and prop icons from 3D models. |
+| `render/` | three.js page and driver that render the blocky shooter, his dances (`job_dance.json`), the prop icons, and the blocky models made for this game (`job_models.json`: abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave). |
 | `netlify.toml` | Publish folder for Netlify. |
 
 ## Run it locally
@@ -83,6 +85,7 @@ node tools/test.js "$PWD/site" /tmp/shots shots        # screenshots of each scr
 node tools/test.js "$PWD/site" /tmp/bot bot 2.4 0.06 3  # balance bot: seconds per piece, mistake rate, runs
 node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel odds, the one-wheel-block rule
 node tools/ads.js "$PWD/site" /tmp/ads                # the ad adapter with each provider, and the new screens
+node tools/coins.js "$PWD/site" /tmp/coins            # boost refresh, bank, shop, dances
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 ```
@@ -91,7 +94,18 @@ node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 
 Every sprite and sound comes from a CC0 Kenney pack; the two fonts are OFL. `site/assets/provenance.json` lists the source and licence of each file. The zombies are Kenney Toon Characters with recoloured clothing, the shooter is Kenney Blocky Characters holding a Blaster Kit toy blaster.
 
-Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and the 3D renders from `render/`. `render/drive.js` and `tools/build_assets.py` take their paths as arguments or constants at the top of the file.
+The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are poses set by hand on the same rig; they are original moves, not copies of any game's emotes.
+
+Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and three sets of renders:
+
+```
+node render/drive.js render/job_final.json  <renders>/final3d
+node render/drive.js render/job_models.json <renders>/models3d
+node render/drive.js render/job_dance.json  <renders>/dance3d
+python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> site/assets <renders>/models3d <renders>/dance3d
+```
+
+`render/drive.js` serves the folder above `render/` (or `RENDER_ROOT`), which must also hold the asset packs.
 
 ## Versions (by commit)
 
@@ -100,3 +114,4 @@ Rebuilding the atlas needs the packs checked out (the build used github.com/AAyb
 3. Super-spin wheel, eleven super powers, and the Ice, Lava and Space worlds.
 4. Ranked wheel: nineteen super powers in five ranks, equal wedges with a hidden weighting towards the low ranks; one super-spin block on the board at a time.
 5. Nine-wide board with shapes of three, four and five blocks; ad adapter with rewarded revive, golden spin and new cards; Remove ads switch.
+6. Coins: 10-coin boost refresh, bank and shop. Blocky 3D renders for the super-power objects, with the abominable snowman in place of the snowman. The shooter dances when he has nothing to fire.

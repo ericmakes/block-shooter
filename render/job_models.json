@@ -1,0 +1,268 @@
+[
+ {
+  "name": "yeti",
+  "cfg": {
+   "size": 768,
+   "model": "yeti",
+   "char": "/assets_src/AAyberkU_game-assets/kenney/3D assets/Blocky Characters/Models/GLB format/character-b.glb",
+   "yaw": 40,
+   "pitch": 8,
+   "span": 5.6,
+   "cy": 1.65,
+   "cx": 0,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "0",
+     "clips": [
+      {
+       "name": "walk",
+       "t": 0.0
+      }
+     ],
+     "arms": -58
+    },
+    {
+     "id": "1",
+     "clips": [
+      {
+       "name": "walk",
+       "t": 0.167
+      }
+     ],
+     "arms": -58
+    },
+    {
+     "id": "2",
+     "clips": [
+      {
+       "name": "walk",
+       "t": 0.333
+      }
+     ],
+     "arms": -58
+    },
+    {
+     "id": "3",
+     "clips": [
+      {
+       "name": "walk",
+       "t": 0.5
+      }
+     ],
+     "arms": -58
+    }
+   ]
+  }
+ },
+ {
+  "name": "twister",
+  "cfg": {
+   "size": 640,
+   "model": "twister",
+   "yaw": 0,
+   "pitch": 14,
+   "span": 4.6,
+   "cy": 1.45,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "0",
+     "t": 0.0
+    },
+    {
+     "id": "1",
+     "t": 0.25
+    },
+    {
+     "id": "2",
+     "t": 0.5
+    },
+    {
+     "id": "3",
+     "t": 0.75
+    }
+   ]
+  }
+ },
+ {
+  "name": "saucer",
+  "cfg": {
+   "size": 640,
+   "model": "saucer",
+   "yaw": 0,
+   "pitch": 14,
+   "span": 4.2,
+   "cy": 0.15,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "still"
+    }
+   ]
+  }
+ },
+ {
+  "name": "snow",
+  "cfg": {
+   "size": 512,
+   "model": "snow",
+   "yaw": 0,
+   "pitch": 14,
+   "span": 3.2,
+   "cy": 0,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "0",
+     "t": 0.0
+    },
+    {
+     "id": "1",
+     "t": 0.25
+    },
+    {
+     "id": "2",
+     "t": 0.5
+    },
+    {
+     "id": "3",
+     "t": 0.75
+    }
+   ]
+  }
+ },
+ {
+  "name": "volcano",
+  "cfg": {
+   "size": 512,
+   "model": "volcano",
+   "yaw": 32,
+   "pitch": 18,
+   "span": 3.6,
+   "cy": 1.2,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "still"
+    }
+   ]
+  }
+ },
+ {
+  "name": "bolt",
+  "cfg": {
+   "size": 512,
+   "model": "bolt",
+   "yaw": -28,
+   "pitch": 6,
+   "span": 3.0,
+   "cy": 1.1,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "still"
+    }
+   ]
+  }
+ },
+ {
+  "name": "hole",
+  "cfg": {
+   "size": 512,
+   "model": "hole",
+   "yaw": 0,
+   "pitch": 0,
+   "span": 3.2,
+   "cy": 0,
+   "light": {
+    "amb": 1.7,
+    "key": 2.0,
+    "dir": [
+     -0.5,
+     0.9,
+     1.0
+    ]
+   },
+   "frames": [
+    {
+     "id": "still"
+    }
+   ]
+  }
+ },
+ {
+  "name": "magma",
+  "cfg": {
+   "size": 640,
+   "model": "magma",
+   "yaw": -24,
+   "pitch": 14,
+   "span": 6.2,
+   "cy": 1.5,
+   "cx": 0.45,
+   "light": {
+    "amb": 1.5,
+    "key": 2.4,
+    "dir": [
+     -0.6,
+     1.2,
+     0.8
+    ]
+   },
+   "frames": [
+    {
+     "id": "still"
+    }
+   ]
+  }
+ }
+]

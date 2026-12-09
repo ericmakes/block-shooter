@@ -30,7 +30,7 @@ const srv = http.createServer((req, res) => {
       fs.writeFileSync(path.join(outDir, job.name + '.inspect.json'), JSON.stringify(r, null, 1));
       console.log('inspected', job.name); continue;
     }
-    const r = await page.evaluate(c => window.renderSet(c), job.cfg);
+    const r = await page.evaluate(c => c.model ? window.renderModel(c) : window.renderSet(c), job.cfg);
     for (const f of r) {
       const b = Buffer.from(f.png.split(',')[1], 'base64');
       fs.writeFileSync(path.join(outDir, `${job.name}_${f.meta.id}.png`), b);

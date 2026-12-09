@@ -114,6 +114,174 @@
    "note": "rendered with three.js (render/drive.js), sticker outline added"
   },
   {
+   "asset": "hero_dance0_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance0_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance0_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance0_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance0_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance0_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance1_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance2_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance3_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+  },
+  {
    "asset": "dart",
    "source": "3D assets/Blaster Kit/Models/GLB format/dart",
    "pack": "Blaster Kit",
@@ -735,6 +903,125 @@
    "pack": "New Platformer Pack",
    "licence": "CC0-1.0",
    "note": ""
+  },
+  {
+   "asset": "yeti0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb",
+   "pack": "Blocky Characters",
+   "licence": "CC0-1.0",
+   "note": "the character rig in plain white with a face, fangs, horns, fists and feet added in three.js (render/page.html); rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "yeti1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb",
+   "pack": "Blocky Characters",
+   "licence": "CC0-1.0",
+   "note": "the character rig in plain white with a face, fangs, horns, fists and feet added in three.js (render/page.html); rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "yeti2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb",
+   "pack": "Blocky Characters",
+   "licence": "CC0-1.0",
+   "note": "the character rig in plain white with a face, fangs, horns, fists and feet added in three.js (render/page.html); rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "yeti3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb",
+   "pack": "Blocky Characters",
+   "licence": "CC0-1.0",
+   "note": "the character rig in plain white with a face, fangs, horns, fists and feet added in three.js (render/page.html); rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_twister0",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_twister1",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_twister2",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_twister3",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_snow0",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_snow1",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_snow2",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_snow3",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_saucer",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_hole",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "sp_magma",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "ic_volcano",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
+  },
+  {
+   "asset": "ic_bolt",
+   "source": "render/page.html: boxes and prisms built in three.js",
+   "pack": "pipeline",
+   "licence": "original",
+   "note": "made for this game; rendered by render/drive.js, sticker outline added"
   },
   {
    "asset": "bg_lane.png",

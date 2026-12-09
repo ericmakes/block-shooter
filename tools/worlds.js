@@ -19,7 +19,7 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
   await step(1.5); await page.screenshot({ path: path.join(out, 'c_wheel_land.png') });
   const L = await page.evaluate(() => window.__bs.L);
   const sc = 390 / 400, top = (844 - L.H * sc) / 2, clip = { x: 0, y: top + L.LT * sc, width: 390, height: (L.LB - L.LT) * sc };
-  const plan = [[0, 'coins', 0.5], [0, 'crate', 0.6], [0, 'shield', 1.2], [0, 'lightning', 0.25], [0, 'tornado', 1.1], [1, 'snowman', 1.2], [2, 'eruption', 1.3], [3, 'ufo', 2.2], [0, 'missile', 1.0], [0, 'giant', 0.75], [0, 'gun', 0.8], [0, 'bees', 1.2], [0, 'boulder', 0.8], [1, 'snowball', 0.85], [1, 'blizzard', 0.7], [2, 'meteors', 1.0], [2, 'magma', 0.9], [3, 'laser', 0.8], [3, 'hole', 1.6]];
+  const plan = [[0, 'coins', 0.5], [0, 'crate', 0.6], [0, 'shield', 1.2], [0, 'lightning', 0.25], [0, 'tornado', 1.1], [1, 'yeti', 1.2], [2, 'eruption', 1.3], [3, 'ufo', 2.2], [0, 'missile', 1.0], [0, 'giant', 0.75], [0, 'gun', 0.8], [0, 'bees', 1.2], [0, 'boulder', 0.8], [1, 'snowball', 0.85], [1, 'blizzard', 0.7], [2, 'meteors', 1.0], [2, 'magma', 0.9], [3, 'laser', 0.8], [3, 'hole', 1.6]];
   for (const [w, k, t] of plan) {
     const st = await page.evaluate(([w, k]) => { const bs = window.__bs, run = bs.run; run.wheel = null; run.wheelQ = 0; run.sup = null; run.supQ = []; run.hp = run.maxHp; bs.zombies.length = 0; bs.setWorld(w);
       for (const z of ['w', 'r', 'w', 'b', 'w', 'r', 'w']) bs.spawnZombie(z); bs.zombies.forEach((z, i) => { z.x = 170 + i * 30; });
