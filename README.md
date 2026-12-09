@@ -7,7 +7,8 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - A boost is picked after each wave. REFRESH swaps the three boosts on offer for 10 coins, as often as the coins last. A boss arrives every fifth wave.
-- Coins come from zombies. Those left when a run ends are banked and spent in the SHOP on the menu, which has three tabs. BOOSTS: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
+- Coins come from zombies. Those left when a run ends are banked and spent in the SHOP on the menu, which has three tabs (four where Premium is on offer). BOOSTS: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each, and Turbo Mode.
+- Turbo Mode is the dearest thing in the shop (1,000 coins). Once owned, a TURBO button sits under FIRING whenever the board is waiting for the blaster: it lifts the turn rule for 30 seconds, so blocks keep falling while he fires, and then recharges for 60. Both clocks run only while a wave is on, and the wheel still stops the board. Players who do not own it see a small locked TURBO tag in the same place.
 - SKINS tab: eight skins for the shooter, the standard one and seven bought with coins (150 to 500). Tapping a card buys the skin and wears it; switching between owned skins is free. A skin is the same shooter on another character of the pack, with every frame and every dance.
 - MOVES tab: the eight dance moves. Robot, Twist and Letters are free; Dab, Disco, Rock Out, Side Rock and Hip Swing are bought with coins (80 to 200). An owned move can be switched off and on, as long as one stays on. He only dances the moves that are owned and on; Hip Swing, once owned, comes round every third turn. A move just bought plays in the lane above the shop.
 - Free darts are charged for, quietly. The Supply Crate boost (+30 darts) and the Dart Crate wheel prize (+40 darts) bring extra zombies worth half of what those darts can stop, counted in walkers at the darts' current strength: they join the wave under way, or the next wave when none is. Nothing on screen says so. Darts from cleared rows and the Full Pockets starting darts are not charged.
@@ -51,6 +52,12 @@ Placements:
 
 Remove ads is one saved switch (`save.noAds`). When on, interstitials never run and the rewarded perks are given without an ad (the tag reads FREE). A host sets it with `window.BSAds.noAds` at load or `BlockShooter.setNoAds(true)`. The menu shows a REMOVE ADS button only when the host offers a purchase (`BSAds.purchaseNoAds()` resolving `true`), or in test mode, where the button just flips the switch.
 
+## Premium
+
+Premium is one saved switch (`save.premium`): one unlock for everything in the shop, for good. With it on, every skin and move is owned, every boost is at full, Turbo Mode is owned, ads are removed, and anything added to the shop later is owned as well, because each "is it owned" check asks the switch first. Nothing bought with coins is taken or refunded; switching it off returns the player to what the coins bought.
+
+The game cannot take money itself. A host sells Premium: a portal page or app wrapper defines `BSAds.purchasePremium()` (resolves `true` when paid) and optionally `BSAds.premiumPrice` (text shown on the button), reports an owner at load with `BSAds.premium = true`, or calls `BlockShooter.setPremium(true)`. The PREMIUM tab is shown only when the host offers the purchase or the player already owns it. In ad test mode (`?ads=test`) the tab holds a TEST SWITCH instead, to try it. With no host and no test mode there is nothing to buy and no tab.
+
 Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and follows the host's pause and sound switches. Still to do for a Playables build: add the SDK script tag before the game script, move the save to `ytgame.game.saveData`/`loadData`, send the score, and run the Playables test suite. The Playables path has only been run against a mock of the SDK.
 
 ## Layout
@@ -91,6 +98,7 @@ node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel o
 node tools/ads.js "$PWD/site" /tmp/ads                # the ad adapter with each provider, and the new screens
 node tools/coins.js "$PWD/site" /tmp/coins            # boost refresh, bank, shop, dances
 node tools/locker.js "$PWD/site" /tmp/locker          # skins and moves: buying, wearing, switching, saving
+node tools/premium.js "$PWD/site" /tmp/premium        # Turbo Mode and the Premium unlock, with a mock host
 node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
@@ -130,3 +138,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 9. Arms no longer pass through the body in any dance: they go in front of it or behind it, checked frame by frame.
 10. Smaller shooter in the sneak-peek cards. Free darts bring extra zombies worth half the darts, with nothing shown.
 11. Locker: seven more skins and five of the eight dance moves are unlocked with banked coins, on two new tabs of the shop.
+12. Turbo Mode: blocks keep falling while he fires, 30 seconds at a time. Premium: one unlock for everything, sold through the host.

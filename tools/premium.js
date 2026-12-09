@@ -1,0 +1,135 @@
+// Usage: node premium.js <site-dir> <out-dir>
+// Checks Turbo Mode (blocks keep falling while he fires, 30 s at a time) and the Premium unlock.
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const site = process.argv[2], out = process.argv[3];
+const MIME = { '.html': 'text/html', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); const fp = path.join(site, p === '/' ? 'index.html' : p); if (!fs.existsSync(fp)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' }); fs.createReadStream(fp).pipe(res); });
+const fails = [];
+const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); if (!ok) fails.push(name); };
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const errs = [];
+  async function open(query, vp, init) {
+    const ctx = await browser.newContext({ viewport: vp || { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    if (init) await ctx.addInitScript(init);
+    const page = await ctx.newPage();
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
+    await page.goto(`http://127.0.0.1:${srv.address().port}/${query || ''}`); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.waitForTimeout(250);
+    await page.evaluate(() => { window.__bs.manual = true; });
+    page.step = (s) => page.evaluate((s) => { const bs = window.__bs; for (let i = 0; i < Math.round(s * 60); i++) bs.step(1 / 60); bs.draw(); }, s);
+    page.shot = (n) => page.evaluate(() => window.__bs.draw()).then(() => page.screenshot({ path: path.join(out, n + '.png') }));
+    page.tap = (rectExpr) => page.evaluate((e) => { const bs = window.__bs; let r = eval('bs.' + e); if (typeof r === 'function') r = r(); bs.onDown({ x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }, 1); bs.onUp({ x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }, 1); }, rectExpr);
+    return page;
+  }
+  const toDraft = (page) => page.evaluate(() => { const bs = window.__bs; bs.run.spawnList.length = 0; bs.zombies.length = 0; bs.run.waveTotal = Math.max(1, bs.run.waveTotal); for (let i = 0; i < 60 * 4 && bs.ph !== 'draft'; i++) bs.step(1 / 60); return bs.ph; });
+
+  // =========== Turbo Mode
+  let page = await open('');
+  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 999; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 1000; const b = bs.buyShop(i);
+    return { i, a, b, bank: bs.save.bank, own: bs.turboOwned(), price: bs.SHOP[i].price[0], dearest: Math.max(...bs.SHOP.map(x => x.price[x.price.length - 1]), ...bs.SKINS.map(x => x.price), ...bs.MOVES.map(x => x.price)) }; });
+  check('Turbo Mode: 1,000 coins, the dearest thing in the shop; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 1000 && r.dearest === 1000, r);
+  await page.step(0.1); await page.shot('a_boosts_turbo_owned');
+  await page.context().close();
+
+  // not owned: the board waits while he fires, as before
+  page = await open('');
+  const volleyOn = `(() => { const bs = window.__bs, run = bs.run; run.spawnT = 999; bs.zombies.length = 0; bs.spawnZombie('k'); const z = bs.zombies[0]; z.x = 330; z.hp = z.maxHp = 1e6; run.ammo = 400; run.hp = run.maxHp; for (let i = 0; i < 20; i++) bs.step(1 / 60); })()`;
+  await page.evaluate(() => { const bs = window.__bs; bs.startRun(); for (let i = 0; i < 40; i++) bs.step(1 / 60); }); await page.evaluate(volleyOn);
+  r = await page.evaluate(() => { const bs = window.__bs; return { own: bs.turboOwned(), volley: bs.volley(), shown: bs.turboShown(), start: bs.turboStart(), turbo: bs.run.turbo, move: bs.tryMove(1) }; });
+  check('not owned: the board waits while he fires, and Turbo cannot be started', !r.own && r.volley && r.shown && r.start === false && r.turbo === 0 && r.move === false, r);
+  await page.shot('b_firing_locked');
+
+  // owned: the button under FIRING starts thirty seconds in which the blocks keep falling
+  await page.evaluate(() => { window.__bs.save.shop.turbo = 1; }); await page.step(0.1); await page.shot('c_firing_ready');
+  await page.tap('R_TURBO');
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; const t0 = run.turbo; for (let i = 0; i < 45; i++) bs.step(1 / 60);
+    const y0 = run.piece && run.piece.y, mv = bs.tryMove(1) || bs.tryMove(-1); for (let i = 0; i < 90; i++) bs.step(1 / 60);
+    return { t0, volley: bs.volley(), ammo: run.ammo > 0, piece: !!run.piece, mv, fell: run.piece ? run.piece.y > y0 || run.placed > 0 : run.placed > 0, shots: bs.counts.shots }; });
+  check('Turbo: started from the button, 30 seconds', r.t0 === 30, r);
+  check('Turbo: blocks come down and can be moved while he is still firing', !r.volley && r.ammo && r.piece && r.mv && r.fell, r);
+  await page.shot('d_turbo_running');
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; run.wheelQ = 1; const w = bs.volley(); run.wheelQ = 0; return { wheelStops: w, again: bs.turboStart() }; });
+  check('Turbo: the wheel still stops the board, and it cannot be started twice', r.wheelStops === true && r.again === false, r);
+  // the clock stops between waves
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; const a = run.turbo; bs.zombies.length = 0; run.spawnList.length = 0; run.ammo = 0; return { a }; });
+  await toDraft(page); await page.step(3);
+  r = Object.assign(r, await page.evaluate(() => { const bs = window.__bs; return { ph: bs.ph, b: bs.run.turbo }; }));
+  check('Turbo: its clock stops while a boost is being picked', r.ph === 'draft' && r.b > 0 && r.a - r.b < 3, r);
+  // it runs out, recharges for a minute, and is ready again
+  await page.evaluate(() => { const bs = window.__bs; bs.run.cards[0] = bs.UPG.find(u => u.id === 'push'); bs.pickCard(0); }); await page.evaluate(volleyOn);
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; let n = 0; while (run.turbo > 0 && n < 60 * 40) { run.ammo = Math.max(run.ammo, 50); run.hp = run.maxHp; run.grid.forEach(row => row.fill(null)); bs.step(1 / 60); n++; }
+    const cd = run.turboCd; run.ammo = 400; for (let i = 0; i < 30; i++) bs.step(1 / 60);
+    return { ran: +(n / 60).toFixed(1), cd: Math.round(cd), volley: bs.volley(), early: bs.turboStart() }; });
+  check('Turbo: after its 30 seconds the board waits again and it recharges for 60', r.cd === 60 && r.volley === true && r.early === false, r);
+  await page.step(0.2); await page.shot('e_turbo_recharging');
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; let n = 0; while (run.turboCd > 0 && n < 60 * 70) { run.ammo = 400; run.hp = run.maxHp; bs.step(1 / 60); n++; } return { waited: Math.round(n / 60), again: bs.turboStart(), t: bs.run.turbo }; });
+  check('Turbo: ready again after the recharge', r.waited >= 58 && r.waited <= 60 && r.again === true && r.t === 30, r);
+  await page.context().close();
+
+  // =========== Premium
+  // no host and no test mode: nothing to buy, so no tab
+  page = await open('');
+  r = await page.evaluate(() => { const bs = window.__bs; return { offer: bs.premiumOffer(), tabs: bs.shopTabs().join(','), premium: bs.save.premium }; });
+  check('no host: Premium is not offered and the tab is not shown', r.offer === '' && r.tabs === 'BOOSTS,SKINS,MOVES' && r.premium === false, r);
+  await page.context().close();
+
+  // test mode: a switch
+  page = await open('?ads=test');
+  await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 150; bs.tapSkin(1); bs.scr = 'shop'; }); await page.tap('tabRect(3)'); await page.step(0.1);
+  r = await page.evaluate(() => { const bs = window.__bs, b = bs.R_SHOPBACK(), q = bs.R_PREMIUM(), pr = bs.premRect(); return { tab: bs.shopTab, tabs: bs.shopTabs().length, offer: bs.premiumOffer(), fits: b[1] + b[3] <= bs.L.H && q[1] + q[3] <= pr[1] + pr[3] }; });
+  check('test mode: the PREMIUM tab opens and fits', r.tab === 3 && r.tabs === 4 && r.offer === 'test' && r.fits, r);
+  await page.shot('f_premium_off');
+  await page.tap('R_PREMIUM'); await page.step(0.1);
+  r = await page.evaluate(() => { const bs = window.__bs; return { premium: bs.save.premium, skins: bs.SKINS.every(k => bs.ownsSkin(k.id)), moves: bs.MOVES.every(m => bs.moveOn(m.d)), boosts: bs.SHOP.map(x => x.id + (bs.save.shop[x.id] || 0)).join(','),
+    turbo: bs.turboOwned(), adFree: bs.adFree(), list: bs.DANCE_LIST.join(','), later: bs.ownsSkin('a_skin_added_next_year'), bank: bs.save.bank }; });
+  check('Premium on: every skin, every move, Turbo and no ads', r.premium && r.skins && r.moves && r.turbo && r.adFree && r.list === '6,0,2,6,3,7,6,1,5,6,4', r);
+  check('Premium on: a skin added later is owned too, and no coins were taken', r.later === true && r.bank === 0, r);
+  await page.shot('g_premium_on');
+  await page.evaluate(() => { const bs = window.__bs; bs.tapSkin(7); bs.shopTab = 0; }); await page.step(0.1); await page.shot('h_boosts_premium');
+  r = await page.evaluate(() => { const bs = window.__bs; bs.startRun(); return { hp: bs.run.maxHp, ammo: bs.run.ammo, skin: bs.save.skin }; });
+  check('Premium on: every boost at full in a run', r.hp === 150 && r.ammo === 50 && r.skin === 'robot', r);
+  await page.evaluate(() => { const bs = window.__bs; bs.hurtHero(9999); for (let i = 0; i < 60 * 9; i++) bs.step(1 / 60); });
+  await page.reload(); await page.waitForFunction('window.__bs && window.__bs.ready');
+  r = await page.evaluate(() => { const bs = window.__bs; return { premium: bs.save.premium, skin: bs.save.skin }; });
+  check('Premium is saved', r.premium === true && r.skin === 'robot', r);
+  r = await page.evaluate(() => { const bs = window.__bs; bs.tapPremium(); return { premium: bs.save.premium, skin: bs.save.skin, violet: bs.ownsSkin('violet'), robot: bs.ownsSkin('robot'), turbo: bs.turboOwned(), list: bs.DANCE_LIST.join(','), hpLv: bs.save.shop.hp || 0 }; });
+  check('test switch off: back to what was bought with coins', !r.premium && r.skin === 'classic' && r.violet && !r.robot && !r.turbo && r.list === '2,1,5', r);
+  await page.context().close();
+
+  // a host that sells it
+  const host = (ok, extra) => `window.BSAds = Object.assign({ rewarded: () => Promise.resolve(true), interstitial: () => Promise.resolve(), purchasePremium: () => Promise.resolve(${ok}), premiumPrice: '$4.99' }, ${extra || '{}'});`;
+  page = await open('', null, host(true));
+  await page.evaluate(() => { window.__bs.scr = 'shop'; window.__bs.shopTab = 3; }); await page.step(0.1); await page.shot('i_premium_host');
+  r = await page.evaluate(() => { const bs = window.__bs; return { offer: bs.premiumOffer(), before: bs.save.premium }; });
+  await page.tap('R_PREMIUM'); await page.waitForTimeout(100);
+  r = Object.assign(r, await page.evaluate(() => { const bs = window.__bs; return { after: bs.save.premium, api: window.BlockShooter.premium, robot: bs.ownsSkin('robot') }; }));
+  check('host: the button asks the host, and a yes unlocks everything', r.offer === 'buy' && r.before === false && r.after === true && r.api === true && r.robot, r);
+  await page.context().close();
+  page = await open('', null, host(false));
+  await page.evaluate(() => { window.__bs.scr = 'shop'; window.__bs.shopTab = 3; }); await page.tap('R_PREMIUM'); await page.waitForTimeout(100);
+  r = await page.evaluate(() => ({ premium: window.__bs.save.premium }));
+  check('host: a no unlocks nothing', r.premium === false, r);
+  r = await page.evaluate(() => { window.BlockShooter.setPremium(true); const a = window.__bs.save.premium; window.BlockShooter.setPremium(false); return { a, b: window.__bs.save.premium }; });
+  check('host: BlockShooter.setPremium sets and clears it', r.a === true && r.b === false, r);
+  await page.context().close();
+  page = await open('', null, host(false, '{ premium: true }'));
+  r = await page.evaluate(() => ({ premium: window.__bs.save.premium, turbo: window.__bs.turboOwned() }));
+  check('host: an owner is recognised at start-up', r.premium === true && r.turbo, r);
+  await page.context().close();
+
+  // small screen
+  page = await open('?ads=test', { width: 400, height: 640 });
+  await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 260; bs.scr = 'shop'; }); await page.step(0.1); await page.shot('j_small_boosts');
+  r = await page.evaluate(() => { const bs = window.__bs, o = {}; const b = bs.R_SHOPBACK(); o.boosts = b[1] + b[3]; o.card = bs.shopRect(3); bs.shopTab = 3; const c = bs.R_SHOPBACK(), q = bs.R_PREMIUM(), pr = bs.premRect(); o.prem = c[1] + c[3]; o.btn = q[1] + q[3] <= pr[1] + pr[3]; o.H = bs.L.H; return o; });
+  check('small screen: the boosts and the PREMIUM tab fit', r.boosts <= r.H && r.prem <= r.H && r.btn && r.card[3] >= 100 && r.card[0] + r.card[2] <= 400, r);
+  await page.step(0.1); await page.shot('k_small_premium');
+  await page.context().close();
+
+  console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');
+  console.log(fails.length ? 'FAILED: ' + fails.join(' | ') : 'ALL CHECKS PASSED');
+  await browser.close(); srv.close();
+})();

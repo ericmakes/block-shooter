@@ -33,7 +33,8 @@ const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-mo
 // One adapter, four providers, picked when an ad is asked for:
 //   playables  the YouTube Playables SDK (ytgame.ads), when the page runs inside Playables
 //   bridge     window.BSAds, supplied by a portal page or an app wrapper:
-//              {rewarded(id) -> Promise<boolean>, interstitial() -> Promise, noAds?: boolean, purchaseNoAds?() -> Promise<boolean>}
+//              {rewarded(id) -> Promise<boolean>, interstitial() -> Promise, noAds?: boolean, purchaseNoAds?() -> Promise<boolean>,
+//               premium?: boolean, purchasePremium?() -> Promise<boolean>, premiumPrice?: string}
 //   test       a placeholder card instead of an ad, to try the flow: add ?ads=test to the address
 //   none       nothing is ever shown and every rewarded offer is hidden
 // Rewarded ads are only requested by a tap on a button that carries the AD tag. Interstitials run at a world change
@@ -46,8 +47,8 @@ const ADS = {
   yt() { try { return typeof ytgame !== 'undefined' && ytgame && ytgame.IN_PLAYABLES_ENV ? ytgame : null; } catch (e) { return null; } },
   bridge() { const b = window.BSAds; return b && typeof b === 'object' ? b : null; },
   provider() { return this.yt() ? 'playables' : this.bridge() ? 'bridge' : (ADS_MODE === 'test' || /[?&]ads=test(&|$)/.test(location.search)) ? 'test' : 'none'; },
-  canReward() { return !!save.noAds || this.provider() !== 'none'; },
-  canInterstitial() { const t = now(); return !this.busy && !save.noAds && this.provider() !== 'none' && t - this.t0 >= 60 && t - this.last >= 120; },
+  canReward() { return adFree() || this.provider() !== 'none'; },
+  canInterstitial() { const t = now(); return !this.busy && !adFree() && this.provider() !== 'none' && t - this.t0 >= 60 && t - this.last >= 120; },
   begin() { this.busy = true; input.left = input.right = input.down = false; input.touch = null; if (ac) { try { ac.suspend(); } catch (e) {} } },
   end() { this.busy = false; this.card = null; this.last = now(); if (ac && !paused && !document.hidden) { try { ac.resume(); } catch (e) {} } },
   show(kind, id) {
@@ -61,7 +62,7 @@ const ADS = {
     return Promise.race([Promise.resolve(job), guard]).catch(() => false).then(v => { clearTimeout(timer); this.end(); return v === true; });
   },
   // resolves true when the reward was earned
-  rewarded(id) { if (this.busy) return Promise.resolve(false); if (save.noAds) return Promise.resolve(true); if (this.provider() === 'none') return Promise.resolve(false); return this.show('rewarded', id); },
+  rewarded(id) { if (this.busy) return Promise.resolve(false); if (adFree()) return Promise.resolve(true); if (this.provider() === 'none') return Promise.resolve(false); return this.show('rewarded', id); },
   interstitial() { return this.canInterstitial() ? this.show('interstitial') : Promise.resolve(false); },
   tick(dt) { const c = this.card; if (c) { c.t += dt; if (c.t >= c.dur) { this.card = null; c.res(true); } } },
 };
@@ -119,8 +120,39 @@ const SHOP = [
   {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [40, 80, 120, 160, 200], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
   {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [30, 60, 90, 120, 150], desc: l => 'Start with ' + 10 * l + ' darts'},
   {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [50, 100, 150, 200, 250], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [1000], desc: l => 'Blocks fall while he shoots, 30 s a go'},
 ];
-const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return clamp(l, 0, it.max); };
+const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
+// Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
+// whatever is added to it later, because every "is it owned" question asks save.premium first. It is sold by the host: a portal
+// page or app wrapper offers window.BSAds.purchasePremium (or sets BSAds.premium, or calls BlockShooter.setPremium). With no
+// host there is nothing to buy and the PREMIUM tab is not shown; in ad test mode the tab holds a switch, to try it.
+function adFree() { return !!(save.noAds || save.premium); }
+function premiumOffer() { const b = ADS.bridge(); return b && typeof b.purchasePremium === 'function' ? 'buy' : ADS.provider() === 'test' ? 'test' : ''; }
+function setPremium(v) {
+  save.premium = !!v;
+  if (!ownsSkin(save.skin)) save.skin = 'classic'; if (!MOVES.some(m => moveOn(m.d))) save.off = {};
+  needSkin(save.skin); danceSetup(); persist();
+}
+function tapPremium() {
+  const o = premiumOffer(); if (!o) return;
+  if (o === 'test') { setPremium(!save.premium); sfx.pick(); return; }
+  if (save.premium) return;
+  try { Promise.resolve(ADS.bridge().purchasePremium()).then(ok => { if (ok === true) { setPremium(true); sfx.pick(); } }, () => {}); } catch (e) {}
+}
+// Turbo Mode: for TURBO_T seconds the board does not wait for the blaster, so blocks keep falling while he fires. It is
+// started from the button under FIRING, and then recharges for TURBO_CD seconds. Both clocks run only while a wave is on.
+const TURBO_T = 30, TURBO_CD = 60;
+function turboOwned() { return shopLv('turbo') > 0; }
+function turboShown() { return scr === 'play' && (ph === 'play' || ph === 'clear') && !paused && run.hp > 0 && !run.wheel && run.wheelQ === 0 && run.goldQ === 0 && !run.clearing && volley(); }
+function turboStart() {
+  if (!turboOwned() || scr !== 'play' || run.hp <= 0 || run.turbo > 0 || run.turboCd > 0) { play('deny', 0.5); return false; }
+  run.turbo = TURBO_T; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.2); return true;
+}
+function turboTick(dt) {
+  if (run.turbo > 0) { run.turbo -= dt; if (run.turbo <= 0) { run.turbo = 0; run.turboCd = TURBO_CD; play('ui', 0.6); } }
+  else if (run.turboCd > 0) run.turboCd = Math.max(0, run.turboCd - dt);
+}
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
   if (lv >= it.max || save.bank < it.price[lv]) { play('deny', 0.5); return false; }
@@ -139,8 +171,8 @@ const MOVES = [
   {d: 1, name: 'ROBOT', price: 0}, {d: 2, name: 'TWIST', price: 0}, {d: 5, name: 'LETTERS', price: 0}, {d: 0, name: 'DAB', price: 80},
   {d: 3, name: 'DISCO', price: 100}, {d: 4, name: 'ROCK OUT', price: 120}, {d: 7, name: 'SIDE ROCK', price: 150}, {d: 6, name: 'HIP SWING', price: 200},
 ];
-function ownsSkin(id) { return id === 'classic' || !!save.own.s[id]; }
-function ownsMove(d) { const m = MOVES.find(x => x.d === d); return !!m && (m.price === 0 || !!save.own.m[d]); }
+function ownsSkin(id) { return id === 'classic' || !!save.premium || !!save.own.s[id]; }
+function ownsMove(d) { const m = MOVES.find(x => x.d === d); return !!m && (m.price === 0 || !!save.premium || !!save.own.m[d]); }
 function moveOn(d) { return ownsMove(d) && !save.off[d]; }
 function tapSkin(i) {
   const k = SKINS[i]; if (!k) return false;
@@ -264,7 +296,7 @@ const sfx = {
 };
 
 // ---------- state
-let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0], noAds: false, bank: 0, shop: {}, own: {s: {}, m: {}}, off: {}, skin: 'classic'};
+let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0], noAds: false, premium: false, bank: 0, shop: {}, own: {s: {}, m: {}}, off: {}, skin: 'classic'};
 try { const s = JSON.parse(localStorage.getItem('blockshooter.v1') || 'null'); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) {}
 if (!Array.isArray(save.unl) || save.unl.length !== 4) save.unl = [1, 0, 0, 0]; save.unl[0] = 1; if (!(save.start >= 0 && save.start < 4 && save.unl[save.start])) save.start = 0;
 if (!(save.bank >= 0)) save.bank = 0; save.bank = Math.floor(save.bank); if (!save.shop || typeof save.shop !== 'object') save.shop = {};
@@ -273,8 +305,9 @@ if (!save.off || typeof save.off !== 'object') save.off = {}; if (!SKINS.some(k 
 if (!MOVES.some(m => moveOn(m.d))) save.off = {};
 function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringify(save)); } catch (e) {} }
 // Remove ads: the owned state lives in save.noAds. A host page or app wrapper sets it through window.BSAds.noAds or BlockShooter.setNoAds().
-{ const b = ADS.bridge(); if (b && typeof b.noAds === 'boolean') save.noAds = b.noAds; }
-window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; } };
+{ const b = ADS.bridge(); if (b && typeof b.noAds === 'boolean') save.noAds = b.noAds; if (b && typeof b.premium === 'boolean') save.premium = b.premium; }
+save.premium = !!save.premium;
+window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; }, setPremium(v) { setPremium(v); }, get premium() { return !!save.premium; } };
 
 let scr = 'menu', ph = 'play', time = 0, manual = false;
 let run = null, zombies = [], shots = [], parts = [], floats = [], flyers = [], coinsFx = [], booms = [], debris = [];
@@ -297,7 +330,7 @@ function startRun() {
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
-    revived: false, goldVisit: -1, goldQ: 0, rerolled: false, backPh: 'play', backT: 0,
+    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboCd: 0, rerolled: false, backPh: 'play', backT: 0,
   };
   run.maxHp = run.hp = 100 + 10 * shopLv('hp'); run.ammo = 10 * shopLv('darts');   // shop boosts
   setWorld(run.w0);
@@ -345,7 +378,12 @@ function spawnPiece() {
 function grounded() { const p = run.piece; return p && !fits(p, p.rot, p.x, p.y + 1); }
 function nudgeLock() { if (grounded() && run.lockMoves < 12) { run.lockT = 0; run.lockMoves++; } }
 // Turn rule: while the blaster has anything to fire (darts, special ammo, ammo still flying up to it, shots in the air), the board waits.
-function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.wheel || run.wheelQ > 0 || run.goldQ > 0 || !!run.sup || run.supQ.length > 0; }
+// The wheel always stops the board. Turbo Mode lifts the rest of the rule while it lasts.
+function volley() {
+  if (run.wheel || run.wheelQ > 0 || run.goldQ > 0) return true;
+  if (run.turbo > 0) return false;
+  return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.sup || run.supQ.length > 0;
+}
 function canAct() { return scr === 'play' && ph !== 'draft' && ph !== 'revive' && !paused && !ADS.busy && run.piece && !run.clearing && !volley(); }
 function tryMove(dx) {
   if (!canAct()) return false; const p = run.piece;
@@ -803,7 +841,7 @@ function update(dt) {
   if (run.wheel) { wheelUpdate(dt); return; }
   if ((run.wheelQ > 0 || run.goldQ > 0) && !run.clearing) { startWheel(); return; }
   if (ph === 'clear') { run.phT += dt; boardUpdate(dt); battleUpdate(dt); if (run.phT > 1.5) openDraft(); return; }
-  boardUpdate(dt); if (scr !== 'play') return;
+  turboTick(dt); boardUpdate(dt); if (scr !== 'play') return;
   battleUpdate(dt);
 }
 
@@ -1176,7 +1214,34 @@ function drawBoard() {
       spr('ic_dart', cx - 38, cy + 1, 19, {rot: 0.5}); dtxt(String(left), cx + 12, cy + 2, Math.round(32 * (1 + bump.ammo * 0.06)), OUT);
       sp.forEach((k, i) => sprH(SPECIAL[k].icon, cx + (i - (sp.length - 1) / 2) * 26, cy + 50, 22));
     }
+    drawTurboButton();
   }
+  if (scr === 'play' && run.turbo > 0) {      // Turbo running: time left, across the top of the board
+    const w = 132, x = BX + bw / 2 - w / 2, y = BY + 7, u = clamp(run.turbo / TURBO_T, 0, 1), low = run.turbo < 5 && !CALM && Math.floor(time * 6) % 2 === 0;
+    ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(x, y + 3, w, 24, 12); ctx.fill(); ctx.fillStyle = low ? '#ffffff' : CREAM; rr(x, y, w, 24, 12); ctx.fill();
+    ctx.save(); rr(x, y, w, 24, 12); ctx.clip(); ctx.fillStyle = '#ffcf40'; ctx.fillRect(x, y, w * u, 24); ctx.restore();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(x, y, w, 24, 12); ctx.stroke();
+    sprH('ic_bolt', x + 16, y + 12, 17); dtxt('TURBO  ' + Math.ceil(run.turbo), x + w / 2 + 8, y + 13, 13.5, OUT);
+  }
+}
+const R_TURBO = () => { const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118); return [cx - 74, cy + 72, 148, 44]; };
+function drawTurboButton() {
+  if (!turboShown()) return; const r = R_TURBO(), cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
+  if (!turboOwned()) {                        // not owned: a quiet reminder that it exists
+    ctx.globalAlpha = 0.7; ctx.fillStyle = '#d9dcef'; rr(cx - 52, cy - 13, 104, 26, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx - 34, cy - 3, 3.6, PI, 0); ctx.stroke(); ctx.fillStyle = OUT; rr(cx - 39.5, cy - 3, 11, 8, 2.5); ctx.fill();
+    dtxt('TURBO', cx + 8, cy + 1, 12.5, '#6b6b82'); ctx.globalAlpha = 1; return;
+  }
+  const ready = run.turboCd <= 0, pop = ready && !CALM ? 1 + 0.03 * Math.sin(time * 6) : 1;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.translate(-cx, -cy);
+  ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(r[0], r[1] + 4, r[2], r[3], 14); ctx.fill();
+  ctx.fillStyle = ready ? '#ffcf40' : '#d9dcef'; rr(r[0], r[1], r[2], r[3], 14); ctx.fill();
+  if (!ready) { ctx.save(); rr(r[0], r[1], r[2], r[3], 14); ctx.clip(); ctx.fillStyle = '#f3e3a6'; ctx.fillRect(r[0], r[1], r[2] * (1 - run.turboCd / TURBO_CD), r[3]); ctx.restore(); }
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; rr(r[0], r[1], r[2], r[3], 14); ctx.stroke();
+  sprH('ic_bolt', r[0] + 24, cy, 26, {alpha: ready ? 1 : 0.5});
+  if (ready) { dtxt('TURBO', cx + 10, cy - 6, 17, OUT); txt('keep playing ' + TURBO_T + ' s', cx + 10, cy + 11, 10.5, '#6b5a1e'); }
+  else { dtxt('TURBO', cx + 10, cy - 6, 15, '#8a8aa0'); txt('ready in ' + Math.ceil(run.turboCd) + ' s', cx + 10, cy + 11, 10.5, '#8a8aa0'); }
+  ctx.restore();
 }
 function drawSide() {
   const x = PX, y0 = BY - 5, w = PW;
@@ -1206,7 +1271,7 @@ function drawSide() {
 }
 // the small label on every rewarded button: an ad will play, or FREE once ads are removed
 function adTag(cx, cy) {
-  const free = !!save.noAds, w = free ? 46 : 40;
+  const free = adFree(), w = free ? 46 : 40;
   ctx.fillStyle = free ? '#3fae58' : OUT; rr(cx - w / 2, cy - 10, w, 20, 7); ctx.fill();
   if (free) { dtxt('FREE', cx, cy + 1, 12, '#ffffff'); return; }
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx - 13, cy - 5.5); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx - 13, cy + 5.5); ctx.closePath(); ctx.fill();
@@ -1238,12 +1303,13 @@ function drawRevive() {
 const R_NOADS = [124, 11, 152, 28];
 function noAdsOffer() { const b = ADS.bridge(); return b && typeof b.purchaseNoAds === 'function' ? 'buy' : ADS.provider() === 'test' ? 'test' : ''; }
 function drawNoAds() {
-  if (!noAdsOffer() && !save.noAds) return;
-  pill(R_NOADS[0], R_NOADS[1], R_NOADS[2], R_NOADS[3], save.noAds ? '#bff0c8' : CREAM);
-  dtxt(save.noAds ? 'ADS REMOVED' : 'REMOVE ADS', R_NOADS[0] + R_NOADS[2] / 2, R_NOADS[1] + 14.5, 14, OUT);
+  if (!noAdsOffer() && !adFree()) return;
+  pill(R_NOADS[0], R_NOADS[1], R_NOADS[2], R_NOADS[3], adFree() ? '#bff0c8' : CREAM);
+  dtxt(adFree() ? 'ADS REMOVED' : 'REMOVE ADS', R_NOADS[0] + R_NOADS[2] / 2, R_NOADS[1] + 14.5, 14, OUT);
 }
 function tapNoAds() {
   const o = noAdsOffer(); if (!o) return;
+  if (save.premium) return;
   if (o === 'test') { save.noAds = !save.noAds; persist(); sfx.ui(); return; }
   if (save.noAds) return;
   try { Promise.resolve(ADS.bridge().purchaseNoAds()).then(ok => { if (ok === true) { save.noAds = true; persist(); sfx.pick(); } }, () => {}); } catch (e) {}
@@ -1417,11 +1483,15 @@ function drawResult() {
   if (run.newBest) otxt('NEW BEST!', W / 2, top + 62 + 30 * rows.length + 42, 22, '#ffcf40', OUT, 5);
   if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('WORLDS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT); }
 }
-const tabRect = i => { const w = (W - 28 - 16) / 3; return [14 + i * (w + 8), LB + 56, w, 28]; };
-const shopRect = i => { const top = LB + 94, gap = 10, ch = Math.min(84, (H - top - 64 - gap * 2) / 3); return [14, top + i * (ch + gap), W - 28, ch]; };
+const shopTabs = () => premiumOffer() || save.premium ? ['BOOSTS', 'SKINS', 'MOVES', 'PREMIUM'] : ['BOOSTS', 'SKINS', 'MOVES'];
+const tabRect = i => { const n = shopTabs().length, g = n > 3 ? 6 : 8, w = (W - 28 - (n - 1) * g) / n; return [14 + i * (w + g), LB + 56, w, 28]; };
+// the boosts, two to a row
+const shopRect = i => { const top = LB + 94, g = 8, w = (W - 28 - g) / 2, h = Math.min(124, (H - top - 64 - g) / 2); return [14 + (i % 2) * (w + g), top + Math.floor(i / 2) * (h + g), w, h]; };
+const premRect = () => { const top = LB + 94; return [14, top, W - 28, Math.min(236, H - top - 64)]; };
+const R_PREMIUM = () => { const r = premRect(); return [W / 2 - 110, r[1] + r[3] - 52, 220, 40]; };
 // the eight cards of the SKINS and MOVES tabs, four to a row
 const lockRect = i => { const top = LB + 94, g = 8, w = (W - 28 - 3 * g) / 4, h = Math.min(150, (H - top - 64 - g) / 2); return [14 + (i % 4) * (w + g), top + Math.floor(i / 4) * (h + g), w, h]; };
-const R_SHOPBACK = () => { const r = shopTab ? lockRect(4) : shopRect(2); return [W / 2 - 70, r[1] + r[3] + 14, 140, 40]; };
+const R_SHOPBACK = () => { const r = shopTab === 3 ? premRect() : shopTab ? lockRect(4) : shopRect(2); return [W / 2 - 70, r[1] + r[3] + 14, 140, 40]; };
 // one card of the SKINS or MOVES tab: picture, name, and a strip that is the price until owned and then its state
 function drawLockCard(i, name, price, owned, lit, state, pic) {
   const r = lockRect(i), cx = r[0] + r[2] / 2, ph = r[3] - 50, can = save.bank >= price;
@@ -1438,11 +1508,26 @@ function drawLockCard(i, name, price, owned, lit, state, pic) {
   if (owned) { ctx.fillStyle = lit ? '#5ad16e' : '#d9dcef'; rr(bx, by, bw, 20, 10); ctx.fill(); dtxt(state, cx, by + 10.5, 11.5, lit ? '#ffffff' : '#6b6b82'); }
   else { ctx.fillStyle = can ? '#ffcf40' : '#d9dcef'; rr(bx, by, bw, 20, 10); ctx.fill(); spr('ic_coin', cx - 15, by + 10, 14, {alpha: can ? 1 : 0.5}); dtxt(String(price), cx + 8, by + 10.5, 12, can ? OUT : '#8a8aa0'); }
 }
+function drawPremium() {
+  const r = premRect(), on = !!save.premium, o = premiumOffer(), b = R_PREMIUM(), br = ADS.bridge();
+  panel(r[0], r[1], r[2], r[3], 16, on ? '#e3ffd6' : '#fff7dc');
+  spr('ic_star', r[0] + 30, r[1] + 29, 27); dtxt('PREMIUM', r[0] + 52, r[1] + 30, 22, OUT, 'left');
+  txt('One unlock for everything, for good', r[0] + 18, r[1] + 57, 12.5, '#6b6b82', 'left');
+  const gap = Math.min(21, (r[3] - 132) / 4);
+  ['Every skin and every dance move', 'Turbo Mode, and every boost at full', 'No ads', 'Everything added later, too'].forEach((t, i) => {
+    const y = r[1] + 80 + i * gap; ctx.strokeStyle = '#3fb457'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r[0] + 20, y); ctx.lineTo(r[0] + 25, y + 5); ctx.lineTo(r[0] + 33, y - 5); ctx.stroke(); ctx.lineCap = 'butt';
+    txt(t, r[0] + 44, y + 1, 13, OUT, 'left'); });
+  if (o === 'test') { pill(b[0], b[1], b[2], b[3] - 4, on ? '#bff0c8' : '#ffcf40'); dtxt('TEST SWITCH: ' + (on ? 'ON' : 'OFF'), b[0] + b[2] / 2, b[1] + (b[3] - 4) / 2 + 1, 14, OUT); }
+  else if (on) { pill(b[0], b[1], b[2], b[3] - 4, '#bff0c8'); dtxt('UNLOCKED', b[0] + b[2] / 2, b[1] + (b[3] - 4) / 2 + 1, 15, OUT); }
+  else if (o === 'buy') { pill(b[0], b[1], b[2], b[3] - 4, '#ffcf40'); dtxt('UNLOCK' + (br && typeof br.premiumPrice === 'string' ? '   ' + br.premiumPrice.slice(0, 12) : ''), b[0] + b[2] / 2, b[1] + (b[3] - 4) / 2 + 1, 15, OUT); }
+}
 function drawShop() {
   drawCabinet();
   dtxt('SHOP', 20, LB + 36, 28, '#ffffff', 'left');
   pill(W - 20 - 112, LB + 22, 112, 28, bump.coin > 0.3 ? '#e3ffd6' : CREAM); spr('ic_coin', W - 20 - 96, LB + 36, 21); dtxt(String(save.bank), W - 32, LB + 36.5, 15, OUT, 'right');
-  ['BOOSTS', 'SKINS', 'MOVES'].forEach((t, i) => { const r = tabRect(i); pill(r[0], r[1], r[2], r[3], i === shopTab ? '#ffcf40' : CREAM); dtxt(t, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, 13.5, OUT); });
+  const tabs = shopTabs(); if (shopTab >= tabs.length) shopTab = 0;
+  tabs.forEach((t, i) => { const r = tabRect(i); pill(r[0], r[1], r[2], r[3], i === shopTab ? '#ffcf40' : CREAM); dtxt(t, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, tabs.length > 3 ? 12 : 13.5, OUT); });
+  if (shopTab === 3) drawPremium();
   if (shopTab === 1) SKINS.forEach((k, i) => drawLockCard(i, k.name, k.price, ownsSkin(k.id), save.skin === k.id, save.skin === k.id ? 'WORN' : 'WEAR', (cx, by, ph) => {
     chr('skinpic_' + k.id, cx - ph * 0.06, by, Math.min(1.05, ph / 104)); }));
   if (shopTab === 2) MOVES.forEach((m, i) => drawLockCard(i, m.name, m.price, ownsMove(m.d), moveOn(m.d), moveOn(m.d) ? 'ON' : 'OFF', (cx, by, ph) => {
@@ -1450,17 +1535,15 @@ function drawShop() {
     else chr('skinpic_' + save.skin, cx - ph * 0.06, by, Math.min(1.05, ph / 104)); }));
   if (shopTab === 0) SHOP.forEach((it, i) => {
     const r = shopRect(i), lv = shopLv(it.id), maxed = lv >= it.max, cost = maxed ? 0 : it.price[lv], can = !maxed && save.bank >= cost;
-    panel(r[0], r[1], r[2], r[3], 16, '#ffffff');
-    ctx.fillStyle = '#eef0ff'; rr(r[0] + 10, r[1] + 10, r[3] - 20, r[3] - 20, 12); ctx.fill();
-    const f = FR[it.icon], isz = (r[3] - 20) * 0.66;
-    if (f) { if (f[2] > f[3]) spr(it.icon, r[0] + r[3] / 2, r[1] + r[3] / 2, isz); else sprH(it.icon, r[0] + r[3] / 2, r[1] + r[3] / 2, isz); }
-    const tx = r[0] + r[3] + 4;
-    dtxt(it.name, tx, r[1] + r[3] * 0.29, 18, OUT, 'left');
-    txt(it.desc(maxed ? lv : lv + 1), tx, r[1] + r[3] * 0.55, 13, '#6b6b82', 'left');
-    for (let j = 0; j < it.max; j++) { ctx.fillStyle = j < lv ? '#5ad16e' : '#d9dcef'; rr(tx + j * 16, r[1] + r[3] * 0.74, 13, 7, 3.5); ctx.fill(); }
-    const bx = r[0] + r[2] - 84, by = r[1] + r[3] / 2 - 16;
-    if (maxed) { pill(bx, by, 72, 30, '#bff0c8'); dtxt('MAX', bx + 36, by + 15.5, 14, OUT); }
-    else { pill(bx, by, 72, 30, can ? '#ffcf40' : '#d9dcef'); coinLabel('', cost, bx + 32, by + 15, 15, can ? OUT : '#8a8aa0', !can); }
+    panel(r[0], r[1], r[2], r[3], 14, '#ffffff');
+    ctx.fillStyle = '#eef0ff'; rr(r[0] + 9, r[1] + 9, 40, 40, 10); ctx.fill();
+    const f = FR[it.icon]; if (f) { if (f[2] > f[3]) spr(it.icon, r[0] + 29, r[1] + 29, 27); else sprH(it.icon, r[0] + 29, r[1] + 29, 27); }
+    dtxt(it.name, r[0] + 57, r[1] + 21, 15.5, OUT, 'left');
+    wrap(it.desc(maxed ? lv : lv + 1), r[0] + 57, r[1] + 41, r[2] - 64, 11.5, '#6b6b82', 13.5);
+    for (let j = 0; j < it.max; j++) { ctx.fillStyle = j < lv ? '#5ad16e' : '#d9dcef'; rr(r[0] + 10 + j * 15, r[1] + r[3] - 24, 12, 7, 3.5); ctx.fill(); }
+    const bx = r[0] + r[2] - 82, by = r[1] + r[3] - 36;
+    if (maxed) { pill(bx, by, 72, 26, '#bff0c8'); dtxt(it.max > 1 ? 'MAX' : 'OWNED', bx + 36, by + 13.5, 12.5, OUT); }
+    else { pill(bx, by, 72, 26, can ? '#ffcf40' : '#d9dcef'); coinLabel('', cost, bx + 33, by + 13, 13.5, can ? OUT : '#8a8aa0', !can); }
   });
   const b = R_SHOPBACK(); pill(b[0], b[1], b[2], b[3] - 4, CREAM); dtxt('BACK', b[0] + b[2] / 2, b[1] + (b[3] - 4) / 2 + 1, 15, OUT);
 }
@@ -1505,9 +1588,10 @@ function onDown(p, id) {
   if (!ready) return;
   if (scr === 'shop') {
     if (hit(p, R_SHOPBACK())) { sfx.ui(); scr = 'menu'; return; }
-    for (let i = 0; i < 3; i++) if (hit(p, tabRect(i))) { if (shopTab !== i) { shopTab = i; sfx.ui(); } return; }
+    for (let i = 0; i < shopTabs().length; i++) if (hit(p, tabRect(i))) { if (shopTab !== i) { shopTab = i; sfx.ui(); } return; }
+    if (shopTab === 3) { if (hit(p, R_PREMIUM())) tapPremium(); return; }
     if (shopTab === 0) { for (let i = 0; i < SHOP.length; i++) if (hit(p, shopRect(i))) { buyShop(i); return; } }
-    else for (let i = 0; i < 8; i++) if (hit(p, lockRect(i))) { if (shopTab === 1) tapSkin(i); else tapMove(i); return; }
+    else if (shopTab < 3) for (let i = 0; i < 8; i++) if (hit(p, lockRect(i))) { if (shopTab === 1) tapSkin(i); else tapMove(i); return; }
     return;
   }
   if (scr === 'menu') {
@@ -1523,6 +1607,7 @@ function onDown(p, id) {
   if (ph === 'revive') { if (hit(p, R_REVIVE())) askRevive(); else if (run.phT > 0.5 && hit(p, R_NOREVIVE())) endRun(); return; }
   if (ph === 'draft') { if (hit(p, R_REFRESH())) { refreshBoosts(); return; } if (adRefresh() && hit(p, R_REROLL())) { askReroll(); return; } for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
   if (p.y < LB) return;
+  if (turboShown() && hit(p, R_TURBO())) { turboStart(); return; }
   if (goldReady() && hit(p, R_GOLD())) { askGold(); return; }
   input.touch = {id, x0: p.x, y0: p.y, ax: 0, ay: 0, lx: p.x, ly: p.y, moved: false, t0: performance.now(), hist: [[performance.now(), p.x, p.y]]};
 }
@@ -1569,6 +1654,7 @@ addEventListener('keydown', e => {
   else if (scr === 'play' && ph === 'draft' && (k === '1' || k === '2' || k === '3')) pickCard(+k - 1);
   else if (k === 'p' || k === 'Escape') { if (scr === 'play') setPaused(!paused); else if (scr === 'shop' && k === 'Escape') scr = 'menu'; }
   else if (k === 'm') toggleMute();
+  else if (k === 't') { if (turboShown()) turboStart(); }
   else if (k === 'g') askGold();
   else if (k === 'r') { if (scr === 'play' && ph === 'draft') { if (run.coins >= REFRESH_COST) refreshBoosts(); else askReroll(); } }
 });
@@ -1599,7 +1685,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { get time() { return time; }, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
+window.__bs = { get time() { return time; }, TURBO_T, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
   skinReady(id) { return id === 'classic' || !!SKIN_IMG[id]; }, get DANCE_LIST() { return DANCE_LIST; }, get DANCE_DUR() { return DANCE_DUR; }, ZTYPE, dartTax, DART_TAX, freeDarts, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
