@@ -21,6 +21,35 @@ function flat(obj) {
   });
 }
 
+// Elbows: cut a limb mesh at local height yE. The upper part stays on the node, the lower part becomes a child hinged at the cut,
+// with a block of the limb's own colour filling the joint. Anything the limb was carrying (the blaster) moves to the lower part.
+function splitLimb(mesh, yE, name) {
+  const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  g.computeBoundingBox(); const bb = g.boundingBox, px = (bb.min.x + bb.max.x) / 2, pz = (bb.min.z + bb.max.z) / 2;
+  const up = { p: [], n: [], u: [] }, lo = { p: [], n: [], u: [] };
+  const V = i => ({ p: [pos.getX(i), pos.getY(i), pos.getZ(i)], n: [nor.getX(i), nor.getY(i), nor.getZ(i)], u: uv ? [uv.getX(i), uv.getY(i)] : [0, 0] });
+  const mix = (a, b, t) => ({ p: a.p.map((v, k) => v + (b.p[k] - v) * t), n: a.n, u: a.u.map((v, k) => v + (b.u[k] - v) * t) });
+  const clip = (tri, above) => { const out = []; for (let i = 0; i < tri.length; i++) { const a = tri[i], b = tri[(i + 1) % tri.length], ia = above ? a.p[1] >= yE : a.p[1] <= yE, ib = above ? b.p[1] >= yE : b.p[1] <= yE;
+    if (ia) out.push(a); if (ia !== ib) out.push(mix(a, b, (yE - a.p[1]) / (b.p[1] - a.p[1]))); } return out; };
+  const emit = (dst, poly) => { for (let i = 1; i + 1 < poly.length; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) { dst.p.push(...v.p); dst.n.push(...v.n); dst.u.push(...v.u); } };
+  let capUV = null;
+  for (let i = 0; i < pos.count; i += 3) { const tri = [V(i), V(i + 1), V(i + 2)], a = clip(tri, true), b = clip(tri, false); if (a.length >= 3) emit(up, a); if (b.length >= 3) emit(lo, b);
+    if (!capUV && Math.abs(tri[0].n[1]) < 0.5) for (const v of a) if (Math.abs(v.p[1] - yE) < 1e-6) capUV = v.u; }
+  capUV = capUV || [0, 0];
+  const cap = (dst, ny) => { const q = [[bb.min.x, bb.min.z], [bb.max.x, bb.min.z], [bb.max.x, bb.max.z], [bb.min.x, bb.max.z]].map(([x, z]) => ({ p: [x, yE, z], n: [0, ny, 0], u: capUV })); emit(dst, q); };
+  cap(up, -1); cap(lo, 1);
+  const mk = d => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(d.u, 2)); return ge; };
+  const carried = mesh.children.slice();
+  mesh.geometry = mk(up); mesh.material.side = THREE.DoubleSide;
+  const lower = new THREE.Mesh(mk(lo).translate(-px, -yE, -pz), mesh.material); lower.name = name; lower.position.set(px, yE, pz); mesh.add(lower);
+  const w = bb.max.x - bb.min.x - 0.012, d = bb.max.z - bb.min.z - 0.012, jg = new THREE.BoxGeometry(w, Math.min(w, d), d), ju = jg.attributes.uv;
+  for (let i = 0; i < ju.count; i++) ju.setXY(i, capUV[0], capUV[1]);
+  const joint = new THREE.Mesh(jg, mesh.material); joint.position.set(px, yE, pz); mesh.add(joint);
+  for (const c of carried) { c.position.x -= px; c.position.y -= yE; c.position.z -= pz; lower.add(c); }
+  return lower;
+}
+
 window.inspect = async function (url) {
   const g = await load(url);
   const out = { anims: g.animations.map(a => [a.name, +a.duration.toFixed(3), a.tracks.map(t => t.name)]), nodes: [] };
@@ -65,6 +94,8 @@ window.renderSet = async function (cfg) {
     parent.add(holder);
     muzzle = new THREE.Object3D(); muzzle.position.set(...(cfg.gun.muzzle || [0, 0, 0])); holder.add(muzzle);
   }
+  const fore = [];
+  if (root && cfg.elbows) for (const n of ['left', 'right']) { const a = root.getObjectByName('arm-' + n); if (a) fore.push(splitLimb(a, cfg.elbows, 'forearm-' + n)); }
   if (cfg.prop) {
     const pg = await load(cfg.prop.url); const p = pg.scene; flat(p);
     p.rotation.set(...(cfg.prop.rot || [0, 0, 0]).map(d => d * Math.PI / 180)); p.scale.setScalar(cfg.prop.scale ?? 1);
@@ -83,6 +114,7 @@ window.renderSet = async function (cfg) {
     if (root && f.arm) { const arm = root.getObjectByName(f.arm.node || 'arm-right'); if (f.arm.set != null) arm.rotation.set(f.arm.set * Math.PI / 180, 0, 0); else arm.rotateX((f.arm.tilt || 0) * Math.PI / 180); }
     if (gunObj && f.gunRotX != null) gunObj.parent.rotation.x = f.gunRotX * Math.PI / 180;
     // free pose: {part: [rx, ry, rz] in degrees}, plus a hop, a side step, a lean and a turn of the whole figure
+    for (const fa of fore) fa.rotation.set(0, 0, 0);
     if (root && f.pose) for (const n in f.pose) { const o = root.getObjectByName(n); if (o) o.rotation.set(...f.pose[n].map(d => d * Math.PI / 180)); }
     if (root) { root.position.set(f.dx || 0, f.dy || 0, 0); root.rotation.z = (f.lean || 0) * Math.PI / 180; pivot.rotation.y = ((cfg.yaw ?? 60) + (f.turn || 0)) * Math.PI / 180; }
     scene.updateMatrixWorld(true);

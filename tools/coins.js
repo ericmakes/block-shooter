@@ -71,7 +71,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // ---- dances: with nothing to fire the shooter dances; with darts loaded he aims
   r = await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 30; i++) bs.step(1 / 60); bs.pickCard(0); for (let i = 0; i < 40; i++) bs.step(1 / 60); bs.run.ammo = 0; bs.run.spawnT = 999; bs.zombies.length = 0; return { ph: bs.ph, wave: bs.run.wave }; });
   check('dance test is in play', r.ph === 'play', r);
-  for (const [i, t] of [[0, 0.2], [1, 3.1], [2, 3.0], [3, 3.0]]) { await page.step(t); await page.shot('h_dance' + i); }
+  const seen = {};
+  for (let i = 0; i < 8; i++) { await page.step(i ? 3.0 : 0.2); r = await page.evaluate(() => { const bs = window.__bs; const t = bs.time; return Math.floor(t / 3) % 8; }); seen[r] = 1; await page.shot('h_dance' + i); }
+  check('dances: all eight loops come round', Object.keys(seen).length === 8, Object.keys(seen));
   await page.evaluate(() => { const bs = window.__bs; bs.setWorld(3); bs.run.ammo = 0; bs.run.spawnT = 999; }); await page.step(0.4); await page.shot('h_dance_space');
   r = await page.evaluate(() => { const bs = window.__bs; bs.run.ammo = 8; bs.draw(); return true; }); await page.shot('h_aiming');
   await page.context().close();

@@ -8,7 +8,7 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - A boost is picked after each wave. REFRESH swaps the three boosts on offer for 10 coins, as often as the coins last. A boss arrives every fifth wave.
 - Coins come from zombies. Those left when a run ends are banked and buy permanent boosts in the SHOP on the menu: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
-- With nothing left to fire, the shooter dances: four loops, a new one every three seconds. With darts loaded he keeps the blaster up.
+- With nothing left to fire, the shooter dances: eight loops, a new one every three seconds (dab, robot, twist, disco point, head-bang with air guitar, arm letters, a straight-arm side swing and a bent-arm side swing). With darts loaded he keeps the blaster up.
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
 - The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows the shooter standing in its scenery, and its three own supers; a locked card shows the wave that opens it.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
@@ -94,13 +94,14 @@ node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 
 Every sprite and sound comes from a CC0 Kenney pack; the two fonts are OFL. `site/assets/provenance.json` lists the source and licence of each file. The zombies are Kenney Toon Characters with recoloured clothing, the shooter is Kenney Blocky Characters holding a Blaster Kit toy blaster.
 
-The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are poses set by hand on the same rig; they are original moves, not copies of any game's emotes.
+The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are poses set by hand on the same rig (`tools/make_dances.py` writes `render/job_dance.json`), with each arm split at the elbow by `render/page.html` so it can bend. They are common social dance moves and gestures, posed from scratch; none is traced from another game's animation, and none carries a name or music.
 
 Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and three sets of renders:
 
 ```
 node render/drive.js render/job_final.json  <renders>/final3d
 node render/drive.js render/job_models.json <renders>/models3d
+python3 tools/make_dances.py render/job_final.json render/job_dance.json
 node render/drive.js render/job_dance.json  <renders>/dance3d
 python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> site/assets <renders>/models3d <renders>/dance3d
 ```
@@ -115,3 +116,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 4. Ranked wheel: nineteen super powers in five ranks, equal wedges with a hidden weighting towards the low ranks; one super-spin block on the board at a time.
 5. Nine-wide board with shapes of three, four and five blocks; ad adapter with rewarded revive, golden spin and new cards; Remove ads switch.
 6. Coins: 10-coin boost refresh, bank and shop. Blocky 3D renders for the super-power objects, with the abominable snowman in place of the snowman. The shooter dances when he has nothing to fire.
+7. Elbows for the shooter and eight dance loops.

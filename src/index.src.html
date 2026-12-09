@@ -836,8 +836,10 @@ function heroFrame() {
   if (!CALM && run.ammo === 0 && !run.specials.length && !run.sup && !run.supQ.length) return danceFrame(time);
   return 'hero_idle' + (Math.floor(time * 7) % 6);
 }
-// four dance loops of six frames, eight frames a second, a new dance every three seconds
-function danceFrame(t) { const n = 'hero_dance' + (Math.floor(t / 3) % 4) + '_' + (Math.floor(t * 8) % 6); return FR[n] ? n : 'hero_idle' + (Math.floor(t * 7) % 6); }
+// dance loops of six frames, eight frames a second, a new dance every three seconds
+function danceFrame(t) { const n = 'hero_dance' + (Math.floor(t / 3) % (DATA.dances || 4)) + '_' + (Math.floor(t * 8) % 6); return FR[n] ? n : 'hero_idle' + (Math.floor(t * 7) % 6); }
+// the dance frames are stored smaller than the other shooter frames
+function heroScale(frame) { return 74 / DATA.hero.height * (frame.indexOf('hero_dance') === 0 ? DATA.danceScale || 1 : 1); }
 // where the head is in a frame, so the space helmet follows it
 function headAt(frame, x, y) { const h = DATA.heads && DATA.heads[frame], sc = 74 / DATA.hero.height; return h ? [x + h[0] * sc, y + h[1] * sc] : [x + 3, y - 60]; }
 function zFrame(z) {
@@ -849,7 +851,7 @@ function zFrame(z) {
   if (z.state === 'attack' || z.state === 'wait') return fam + '_' + T.walk[0];
   return fam + '_' + T.walk[Math.floor(z.at * T.fps) % T.walk.length];
 }
-function drawHeroAt(x, y, frame, o) { chr(frame, x, y, 74 / DATA.hero.height, o); }
+function drawHeroAt(x, y, frame, o) { chr(frame, x, y, heroScale(frame), o); }
 function drawZombie(z) {
   const sc = z.h / DATA.zombieH, o = {flip: true};
   let y = z.y;
@@ -1346,7 +1348,7 @@ function drawMenuLane() {
   const BG = BGS[WORLDS[wi].bg];
   ctx.fillStyle = WORLDS[wi].sky; ctx.fillRect(0, LT, W, LB - LT);
   if (BG) ctx.drawImage(BG, -4, LB - 320, W + 8, 320);
-  shadow(hero.x, hero.y, 21); chr(CALM ? 'hero_idle0' : danceFrame(time), hero.x, hero.y, 74 / DATA.hero.height);
+  shadow(hero.x, hero.y, 21); drawHeroAt(hero.x, hero.y, CALM ? 'hero_idle0' : danceFrame(time));
   const zs = [['zw', WALK8, 250, rowY(0), 62, 9], ['zb', WALK8, 318, rowY(2), 84, 7], ['zr', ['run0', 'run1', 'run2'], 366, rowY(1), 54, 10]];
   zs.sort((a, b) => a[3] - b[3]);
   for (const z of zs) { shadow(z[2], z[3], z[4] * 0.3); chr(z[0] + '_' + z[1][Math.floor(time * z[5]) % z[1].length], z[2], z[3], z[4] / DATA.zombieH, {flip: true}); }
@@ -1467,7 +1469,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
+window.__bs = { get time() { return time; }, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },

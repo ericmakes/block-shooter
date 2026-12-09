@@ -91,16 +91,17 @@ for hid in hero_ids:
     ax = (m['ground'][0] - bb[0] + pad) * HS; ay = (m['ground'][1] - bb[1] + pad) * HS
     add('hero_' + hid, scaled(o, HS), ax, ay)
     rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'rendered with three.js (render/drive.js), sticker outline added')
-# dances for when he is not shooting: four loops of six frames, posed by hand in render/job_dance.json
-dmeta = json.load(open(os.path.join(D3D, 'meta.json'))); HEADS = {}
+# dances for when he is not shooting: eight loops of six frames, posed by hand (tools/make_dances.py -> render/job_dance.json).
+# They are stored a little smaller than the other shooter frames (DS against HS); frames.json carries the ratio.
+dmeta = json.load(open(os.path.join(D3D, 'meta.json'))); HEADS = {}; DS = 0.62; DANCES = 8
 for hid in hero_ids: m = meta['hero_' + hid]; HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
-for d in range(4):
+for d in range(DANCES):
     for i in range(6):
         hid = 'dance%d_%d' % (d, i); im = load(os.path.join(D3D, 'hero_%s.png' % hid)); m = dmeta['hero_' + hid]
         bb = im.getbbox(); cr = im.crop(bb); o, pad = outline(cr, 9)
-        add('hero_' + hid, scaled(o, HS), (m['ground'][0] - bb[0] + pad) * HS, (m['ground'][1] - bb[1] + pad) * HS)
+        add('hero_' + hid, scaled(o, DS), (m['ground'][0] - bb[0] + pad) * DS, (m['ground'][1] - bb[1] + pad) * DS)
         HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
-        rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added')
+        rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added')
 m0 = meta['hero_idle0']
 HERO = {'muzzle': [round((m0['muzzle'][0] - m0['ground'][0]) * HS, 1), round((m0['muzzle'][1] - m0['ground'][1]) * HS, 1)], 'height': round(2.7 * 120 * HS, 1)}
 
@@ -218,7 +219,7 @@ AH = y + rowh
 atlas = Image.new('RGBA', (AW, AH), (0, 0, 0, 0))
 for name, im, px, py in place: atlas.paste(im, (px, py))
 atlas.save(os.path.join(OUTD, 'atlas.png'), optimize=True)
-json.dump({'frames': frames, 'hero': HERO, 'heads': HEADS, 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
+json.dump({'frames': frames, 'hero': HERO, 'heads': HEADS, 'dances': DANCES, 'danceScale': round(HS / DS, 4), 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
 print('atlas', atlas.size, len(frames), 'frames; hero', HERO, 'zombieH', ZH)
 
 # ---------- lane background, 800 x 640 (drawn bottom-anchored at half size)

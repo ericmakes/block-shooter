@@ -118,168 +118,336 @@
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance0_1",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance0_2",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance0_3",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance0_4",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance0_5",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_0",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_1",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_2",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_3",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_4",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance1_5",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_0",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_1",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_2",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_3",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_4",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance2_5",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_0",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_1",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_2",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_3",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_4",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "hero_dance3_5",
    "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
    "pack": "Blocky Characters, Blaster Kit",
    "licence": "CC0-1.0",
-   "note": "dance pose set by hand (render/job_dance.json), rendered with three.js, sticker outline added"
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance4_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance5_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance6_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_0",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_1",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_2",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_3",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_4",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
+  },
+  {
+   "asset": "hero_dance7_5",
+   "source": "3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb",
+   "pack": "Blocky Characters, Blaster Kit",
+   "licence": "CC0-1.0",
+   "note": "dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added"
   },
   {
    "asset": "dart",
