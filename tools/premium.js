@@ -29,9 +29,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
 
   // =========== Turbo Mode
   let page = await open('');
-  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 49; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 50; const b = bs.buyShop(i);
+  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 499; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 500; const b = bs.buyShop(i);
     return { i, a, b, bank: bs.save.bank, own: bs.turboOwned(), price: bs.SHOP[i].price[0], dearest: Math.max(...bs.SHOP.map(x => x.price[x.price.length - 1]), ...bs.SKINS.map(x => x.price), ...bs.MOVES.map(x => x.price)) }; });
-  check('Turbo Mode: 50 coins; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 50, r);
+  check('Turbo Mode: 500 coins; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 500, r);
   await page.step(0.1); await page.shot('a_boosts_turbo_owned');
   await page.context().close();
 
@@ -49,25 +49,26 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; const t0 = run.turbo; for (let i = 0; i < 45; i++) bs.step(1 / 60);
     const y0 = run.piece && run.piece.y, mv = bs.tryMove(1) || bs.tryMove(-1); for (let i = 0; i < 90; i++) bs.step(1 / 60);
     return { t0, volley: bs.volley(), ammo: run.ammo > 0, piece: !!run.piece, mv, fell: run.piece ? run.piece.y > y0 || run.placed > 0 : run.placed > 0, shots: bs.counts.shots }; });
-  check('Turbo: started from the button, 30 seconds', r.t0 === 30, r);
+  check('Turbo: started from the button, for three waves', r.t0 === 3, r);
   check('Turbo: blocks come down and can be moved while he is still firing', !r.volley && r.ammo && r.piece && r.mv && r.fell, r);
   await page.shot('d_turbo_running');
   r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; run.wheelQ = 1; const w = bs.volley(); run.wheelQ = 0; return { wheelStops: w, again: bs.turboStart() }; });
   check('Turbo: the wheel still stops the board, and it cannot be started twice', r.wheelStops === true && r.again === false, r);
-  // the clock stops between waves
-  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; const a = run.turbo; bs.zombies.length = 0; run.spawnList.length = 0; run.ammo = 0; return { a }; });
-  await toDraft(page); await page.step(3);
-  r = Object.assign(r, await page.evaluate(() => { const bs = window.__bs; return { ph: bs.ph, b: bs.run.turbo }; }));
-  check('Turbo: its clock stops while a boost is being picked', r.ph === 'draft' && r.b > 0 && r.a - r.b < 3, r);
-  // it runs out, recharges for a minute, and is ready again
-  await page.evaluate(() => { const bs = window.__bs; bs.run.cards[0] = bs.UPG.find(u => u.id === 'push'); bs.pickCard(0); }); await page.evaluate(volleyOn);
-  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; let n = 0; while (run.turbo > 0 && n < 60 * 40) { run.ammo = Math.max(run.ammo, 50); run.hp = run.maxHp; run.grid.forEach(row => row.fill(null)); bs.step(1 / 60); n++; }
-    const cd = run.turboCd; run.ammo = 400; for (let i = 0; i < 30; i++) bs.step(1 / 60);
-    return { ran: +(n / 60).toFixed(1), cd: Math.round(cd), volley: bs.volley(), early: bs.turboStart() }; });
-  check('Turbo: after its 30 seconds the board waits again and it recharges for 60', r.cd === 60 && r.volley === true && r.early === false, r);
+  // it lasts three waves: each wave cleared takes one off, and the recharge starts after the third
+  const left = [];
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => { window.__bs.run.ammo = 0; }); await toDraft(page); await page.step(0.6);
+    left.push(await page.evaluate(() => [window.__bs.run.turbo, Math.round(window.__bs.run.turboCd), window.__bs.ph]));
+    await page.step(2);      // time spent picking a boost does not count
+    await page.evaluate(() => { const bs = window.__bs; bs.run.cards[0] = bs.UPG.find(u => u.id === 'push'); bs.pickCard(0); }); await page.step(0.3);
+  }
+  check('Turbo: lasts three waves, one off for each wave cleared, then the recharge starts', JSON.stringify(left) === '[[2,0,"draft"],[1,0,"draft"],[0,60,"draft"]]', left);
+  await page.evaluate(volleyOn);
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; return { volley: bs.volley(), early: bs.turboStart(), cd: Math.round(run.turboCd), move: bs.tryMove(1) }; });
+  check('Turbo: once it is over the board waits again, and it cannot be started while it recharges', r.volley === true && r.early === false && r.move === false && r.cd >= 58, r);
   await page.step(0.2); await page.shot('e_turbo_recharging');
-  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; let n = 0; while (run.turboCd > 0 && n < 60 * 70) { run.ammo = 400; run.hp = run.maxHp; bs.step(1 / 60); n++; } return { waited: Math.round(n / 60), again: bs.turboStart(), t: bs.run.turbo }; });
-  check('Turbo: ready again after the recharge', r.waited >= 58 && r.waited <= 60 && r.again === true && r.t === 30, r);
+  r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; let n = 0; while (run.turboCd > 0 && n < 60 * 70) { run.ammo = 400; run.hp = run.maxHp; run.spawnT = 999; bs.step(1 / 60); n++; } return { waited: Math.round(n / 60), again: bs.turboStart(), t: bs.run.turbo }; });
+  check('Turbo: ready again after 60 seconds of play', r.waited >= 56 && r.waited <= 60 && r.again === true && r.t === 3, r);
   await page.context().close();
 
   // =========== Premium

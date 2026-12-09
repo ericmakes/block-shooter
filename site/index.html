@@ -128,7 +128,7 @@ const SHOP = [
   {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [40, 80, 120, 160, 200], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
   {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [30, 60, 90, 120, 150], desc: l => 'Start with ' + 10 * l + ' darts'},
   {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [50, 100, 150, 200, 250], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
-  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [50], desc: l => 'Blocks fall while he shoots, 30 s a go'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [500], desc: l => 'Blocks fall while he shoots, 3 waves a go'},
 ];
 const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
 // Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
@@ -148,18 +148,18 @@ function tapPremium() {
   if (save.premium) return;
   try { Promise.resolve(ADS.bridge().purchasePremium()).then(ok => { if (ok === true) { setPremium(true); sfx.pick(); } }, () => {}); } catch (e) {}
 }
-// Turbo Mode: for TURBO_T seconds the board does not wait for the blaster, so blocks keep falling while he fires. It is
-// started from the button under FIRING, and then recharges for TURBO_CD seconds. Both clocks run only while a wave is on.
-const TURBO_T = 30, TURBO_CD = 60;
+// Turbo Mode: for TURBO_WAVES waves the board does not wait for the blaster, so blocks keep falling while he fires. It is
+// started from the button under FIRING and lasts until that many waves have been cleared, counting the one it was started
+// in; then it recharges for TURBO_CD seconds of play.
+const TURBO_WAVES = 3, TURBO_CD = 60;
 function turboOwned() { return shopLv('turbo') > 0; }
 function turboShown() { return scr === 'play' && (ph === 'play' || ph === 'clear') && !paused && run.hp > 0 && !run.wheel && run.wheelQ === 0 && run.goldQ === 0 && !run.clearing && volley(); }
 function turboStart() {
   if (!turboOwned() || scr !== 'play' || run.hp <= 0 || run.turbo > 0 || run.turboCd > 0) { play('deny', 0.5); return false; }
-  run.turbo = TURBO_T; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.2); return true;
+  run.turbo = TURBO_WAVES; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.2); return true;
 }
 function turboTick(dt) {
-  if (run.turbo > 0) { run.turbo -= dt; if (run.turbo <= 0) { run.turbo = 0; run.turboCd = TURBO_CD; play('ui', 0.6); } }
-  else if (run.turboCd > 0) run.turboCd = Math.max(0, run.turboCd - dt);
+  if (run.turbo <= 0 && run.turboCd > 0) run.turboCd = Math.max(0, run.turboCd - dt);
 }
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
@@ -517,6 +517,7 @@ function spawnZombie(k) {
 }
 function waveClear() {
   if (run.hp <= 0) return;
+  if (run.turbo > 0 && --run.turbo === 0) run.turboCd = TURBO_CD;      // one of Turbo's waves is used up
   ph = 'clear'; run.phT = 0; run.ha = {k: 'cheer', t: 0}; sfx.clear(); setBanner('WAVE CLEARED!', '#ffcf40', 1.3);
   if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 12); bump.hp = 1; }
   if (shopLv('bonus')) addCoins(hero.x + 14, hero.y - 56, 2 * shopLv('bonus'));
@@ -1224,12 +1225,12 @@ function drawBoard() {
     }
     drawTurboButton();
   }
-  if (scr === 'play' && run.turbo > 0) {      // Turbo running: time left, across the top of the board
-    const w = 132, x = BX + bw / 2 - w / 2, y = BY + 7, u = clamp(run.turbo / TURBO_T, 0, 1), low = run.turbo < 5 && !CALM && Math.floor(time * 6) % 2 === 0;
+  if (scr === 'play' && run.turbo > 0) {      // Turbo running: waves left, across the top of the board
+    const w = 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = clamp(run.turbo / TURBO_WAVES, 0, 1), low = false;
     ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(x, y + 3, w, 24, 12); ctx.fill(); ctx.fillStyle = low ? '#ffffff' : CREAM; rr(x, y, w, 24, 12); ctx.fill();
     ctx.save(); rr(x, y, w, 24, 12); ctx.clip(); ctx.fillStyle = '#ffcf40'; ctx.fillRect(x, y, w * u, 24); ctx.restore();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(x, y, w, 24, 12); ctx.stroke();
-    sprH('ic_bolt', x + 16, y + 12, 17); dtxt('TURBO  ' + Math.ceil(run.turbo), x + w / 2 + 8, y + 13, 13.5, OUT);
+    sprH('ic_bolt', x + 16, y + 12, 17); dtxt('TURBO  ' + run.turbo + (run.turbo === 1 ? ' wave' : ' waves'), x + w / 2 + 8, y + 13, 13, OUT);
   }
 }
 const R_TURBO = () => { const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118); return [cx - 74, cy + 72, 148, 44]; };
@@ -1247,7 +1248,7 @@ function drawTurboButton() {
   if (!ready) { ctx.save(); rr(r[0], r[1], r[2], r[3], 14); ctx.clip(); ctx.fillStyle = '#f3e3a6'; ctx.fillRect(r[0], r[1], r[2] * (1 - run.turboCd / TURBO_CD), r[3]); ctx.restore(); }
   ctx.strokeStyle = OUT; ctx.lineWidth = 3; rr(r[0], r[1], r[2], r[3], 14); ctx.stroke();
   sprH('ic_bolt', r[0] + 24, cy, 26, {alpha: ready ? 1 : 0.5});
-  if (ready) { dtxt('TURBO', cx + 10, cy - 6, 17, OUT); txt('keep playing ' + TURBO_T + ' s', cx + 10, cy + 11, 10.5, '#6b5a1e'); }
+  if (ready) { dtxt('TURBO', cx + 10, cy - 6, 17, OUT); txt('keep playing ' + TURBO_WAVES + ' waves', cx + 10, cy + 11, 10.5, '#6b5a1e'); }
   else { dtxt('TURBO', cx + 10, cy - 6, 15, '#8a8aa0'); txt('ready in ' + Math.ceil(run.turboCd) + ' s', cx + 10, cy + 11, 10.5, '#8a8aa0'); }
   ctx.restore();
 }
@@ -1693,7 +1694,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { get time() { return time; }, TURBO_T, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
+window.__bs = { get time() { return time; }, TURBO_WAVES, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
   skinReady(id) { return id === 'classic' || !!SKIN_IMG[id]; }, get DANCE_LIST() { return DANCE_LIST; }, get DANCE_DUR() { return DANCE_DUR; }, ZTYPE, dartTax, DART_TAX, freeDarts, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
