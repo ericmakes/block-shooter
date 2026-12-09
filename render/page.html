@@ -114,6 +114,7 @@ window.renderSet = async function (cfg) {
     }
     if (root && f.arm) { const arm = root.getObjectByName(f.arm.node || 'arm-right'); if (f.arm.set != null) arm.rotation.set(f.arm.set * Math.PI / 180, 0, 0); else arm.rotateX((f.arm.tilt || 0) * Math.PI / 180); }
     if (gunObj && f.gunRotX != null) gunObj.parent.rotation.x = f.gunRotX * Math.PI / 180;
+    if (gunObj) gunObj.parent.visible = !f.gunAway;      // gunAway: the blaster is put away for this frame, both hands free
     // free pose: {part: [rx, ry, rz] in degrees}, plus a hop, a side step, a lean and a turn of the whole figure
     for (const fa of fore) fa.rotation.set(0, 0, 0);
     if (root && f.pose) for (const n in f.pose) { const o = root.getObjectByName(n); if (o) o.rotation.set(...f.pose[n].map(d => d * Math.PI / 180)); }

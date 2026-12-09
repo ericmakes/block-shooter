@@ -1,6 +1,6 @@
 """Block Shooter asset build.
 Usage: python3 -I build_assets.py <kenney-root> <3d-render-dir> <prev-assets-dir> <out-assets-dir>
-Writes atlas.png, frames.json, bg_lane.png, provenance.json and copies fonts and audio.
+Writes atlas.png, dance.png (the dance frames), frames.json, bg_lane.png, provenance.json and copies fonts and audio.
 Every sprite comes from a CC0 Kenney pack (2D sprites, or 3D models rendered by render/drive.js); the only drawn art
 is the sticker outline, contact shadows, the path strip of the lane and the crown carried over from the earlier build.
 """
@@ -91,17 +91,20 @@ for hid in hero_ids:
     ax = (m['ground'][0] - bb[0] + pad) * HS; ay = (m['ground'][1] - bb[1] + pad) * HS
     add('hero_' + hid, scaled(o, HS), ax, ay)
     rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'rendered with three.js (render/drive.js), sticker outline added')
-# dances for when he is not shooting: eight loops of six frames, posed by hand (tools/make_dances.py -> render/job_dance.json).
-# They are stored a little smaller than the other shooter frames (DS against HS); frames.json carries the ratio.
-dmeta = json.load(open(os.path.join(D3D, 'meta.json'))); HEADS = {}; DS = 0.62; DANCES = 8
+# dances for when he is not shooting: eight loops posed by hand (tools/make_dances.py -> render/job_dance.json), each with its
+# own number of frames. They go on a sheet of their own (dance.png), which the game loads after everything else, and are
+# stored smaller than the other shooter frames (DS against HS); frames.json carries the ratio, the frame counts and the speed.
+dmeta = json.load(open(os.path.join(D3D, 'meta.json'))); HEADS = {}; DS = 0.5; SHEET2 = set()
+djob = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'render', 'job_dance.json')))[0]
+DANCE_N = djob['counts']; DANCE_FPS = djob['fps']
 for hid in hero_ids: m = meta['hero_' + hid]; HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
-for d in range(DANCES):
-    for i in range(6):
+for d, n in enumerate(DANCE_N):
+    for i in range(n):
         hid = 'dance%d_%d' % (d, i); im = load(os.path.join(D3D, 'hero_%s.png' % hid)); m = dmeta['hero_' + hid]
         bb = im.getbbox(); cr = im.crop(bb); o, pad = outline(cr, 9)
-        add('hero_' + hid, scaled(o, DS), (m['ground'][0] - bb[0] + pad) * DS, (m['ground'][1] - bb[1] + pad) * DS)
+        add('hero_' + hid, scaled(o, DS), (m['ground'][0] - bb[0] + pad) * DS, (m['ground'][1] - bb[1] + pad) * DS); SHEET2.add('hero_' + hid)
         HEADS['hero_' + hid] = [round((m['head'][0] - m['ground'][0]) * HS, 1), round((m['head'][1] - m['ground'][1]) * HS, 1)]
-        rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'dance pose set by hand (tools/make_dances.py), arms split at the elbow in render/page.html, rendered with three.js, sticker outline added')
+        rec('hero_' + hid, '3D assets/Blocky Characters/Models/GLB format/character-b.glb + 3D assets/Blaster Kit/Models/GLB format/blaster-c.glb', 'Blocky Characters, Blaster Kit', 'dance pose set by hand (tools/make_dances.py: key poses with eased frames between), arms split at the elbow and legs at the knee in render/page.html, rendered with three.js, sticker outline added')
 m0 = meta['hero_idle0']
 HERO = {'muzzle': [round((m0['muzzle'][0] - m0['ground'][0]) * HS, 1), round((m0['muzzle'][1] - m0['ground'][1]) * HS, 1)], 'height': round(2.7 * 120 * HS, 1)}
 
@@ -207,20 +210,38 @@ model('sp_magma', 'magma', ['still'], 230, 5)
 model('ic_volcano', 'volcano', ['still'], 110, 6)
 model('ic_bolt', 'bolt', ['still'], 120, 6)
 
-# ---------- pack into the atlas
-AW = 2048
-items = sorted(sprites.items(), key=lambda kv: -kv[1][0].height)
-x = y = rowh = 0; frames = {}; place = []
-for name, (im, ax, ay) in items:
-    if x + im.width + 2 > AW: x = 0; y += rowh + 2; rowh = 0
-    place.append((name, im, x, y)); frames[name] = [x, y, im.width, im.height, round(ax, 1), round(ay, 1)]
-    x += im.width + 2; rowh = max(rowh, im.height)
-AH = y + rowh
-atlas = Image.new('RGBA', (AW, AH), (0, 0, 0, 0))
-for name, im, px, py in place: atlas.paste(im, (px, py))
-atlas.save(os.path.join(OUTD, 'atlas.png'), optimize=True)
-json.dump({'frames': frames, 'hero': HERO, 'heads': HEADS, 'dances': DANCES, 'danceScale': round(HS / DS, 4), 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
-print('atlas', atlas.size, len(frames), 'frames; hero', HERO, 'zombieH', ZH)
+# ---------- pack into the sheets: atlas.png, and dance.png for the dance frames (a seventh number, 1, marks those in frames.json)
+AW = 2048; frames = {}
+def pack(names, fname, sheet):
+    items = sorted(((n, sprites[n]) for n in names), key=lambda kv: -kv[1][0].height)
+    x = y = rowh = 0; place = []
+    for name, (im, ax, ay) in items:
+        if x + im.width + 2 > AW: x = 0; y += rowh + 2; rowh = 0
+        place.append((im, x, y)); frames[name] = [x, y, im.width, im.height, round(ax, 1), round(ay, 1)] + ([sheet] if sheet else [])
+        x += im.width + 2; rowh = max(rowh, im.height)
+    sh = Image.new('RGBA', (AW, y + rowh), (0, 0, 0, 0))
+    for im, px, py in place: sh.paste(im, (px, py))
+    if sheet: save_indexed(sh, os.path.join(OUTD, fname))
+    else: sh.save(os.path.join(OUTD, fname), optimize=True)
+    return sh
+def save_indexed(sh, path, n_op=224, n_al=31):
+    """256-colour PNG for a sheet of stickers: 224 colours picked from the solid pixels, and the outline colour at 31 levels
+    of see-through for the soft outer edge. About a sixth of the bytes of the full-colour sheet."""
+    a = np.asarray(sh); al = a[..., 3]; op = al == 255
+    pix = a[..., :3][op]; side = int(math.ceil(math.sqrt(len(pix)))); pad = np.empty((side * side, 3), np.uint8); pad[:len(pix)] = pix; pad[len(pix):] = pix[0]
+    pim = Image.fromarray(pad.reshape(side, side, 3), 'RGB').quantize(n_op, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    idx = np.asarray(Image.fromarray(np.ascontiguousarray(a[..., :3]), 'RGB').quantize(palette=pim, dither=Image.Dither.NONE)).copy()
+    lv = np.clip(np.round(al.astype(float) / 255 * (n_al + 1)).astype(int), 0, n_al + 1)      # 0 = clear, n_al + 1 = solid
+    part = ~op
+    idx[part & (lv == 0)] = 255
+    edge = part & (lv > 0); idx[edge] = n_op + np.minimum(lv[edge], n_al) - 1
+    pal = (pim.getpalette()[:n_op * 3] + [0] * (n_op * 3))[:n_op * 3] + list(OUT) * (n_al + 1)
+    tr = [255] * n_op + [round(255 * (i + 1) / (n_al + 1)) for i in range(n_al)] + [0]
+    out = Image.fromarray(idx.astype(np.uint8), 'P'); out.putpalette(pal); out.save(path, transparency=bytes(tr), optimize=True)
+atlas = pack([n for n in sprites if n not in SHEET2], 'atlas.png', 0)
+dsheet = pack([n for n in sprites if n in SHEET2], 'dance.png', 1)
+json.dump({'frames': frames, 'hero': HERO, 'heads': HEADS, 'danceN': DANCE_N, 'danceFps': DANCE_FPS, 'danceScale': round(HS / DS, 4), 'zombieH': ZH + 12}, open(os.path.join(OUTD, 'frames.json'), 'w'), separators=(',', ':'))
+print('atlas', atlas.size, 'dance', dsheet.size, len(frames), 'frames; hero', HERO, 'zombieH', ZH)
 
 # ---------- lane background, 800 x 640 (drawn bottom-anchored at half size)
 BW, BH = 800, 640

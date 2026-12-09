@@ -742,6 +742,7 @@ function update(dt) {
   time += dt;
   fxUpdate(dt);
   if (!run) return;
+  danceTick();
   if (scr === 'over') { run.overT += dt; run.ha.t += dt; for (const z of zombies) { z.at += dt; if (z.dead) { z.dt += dt; } } zombies = zombies.filter(z => !(z.dead && z.dt > 0.95)); return; }
   if (scr !== 'play') return;
   run.t += dt;
@@ -755,14 +756,16 @@ function update(dt) {
 }
 
 // ---------- assets
-let ATLAS = null, ready = false; const BGS = {};
+let ATLAS = null, ATLAS2 = null, ready = false; const BGS = {};
 function loadImage(src) {
   return new Promise(res => { if (typeof Image === 'undefined') { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 }
 function loadAssets() {
   const jobs = [loadImage('assets/atlas.png').then(im => { ATLAS = im; }), ].concat(WORLDS.map(w => loadImage('assets/' + w.bg + '.png').then(im => { BGS[w.bg] = im; })));
   try { if (document.fonts && document.fonts.load) { jobs.push(document.fonts.load('20px "Lilita One"').catch(() => {})); jobs.push(document.fonts.load('600 14px "Fredoka"').catch(() => {})); } } catch (e) {}
-  Promise.all(jobs).then(() => { ready = true; }, () => { ready = true; });
+  // the dance frames are on a sheet of their own, fetched once the game is up; until it lands he stands and waits
+  const more = () => { ready = true; loadImage('assets/dance.png').then(im => { ATLAS2 = im; }); };
+  Promise.all(jobs).then(more, more);
   preloadAudio();
 }
 
@@ -781,11 +784,12 @@ function rr(x, y, w, h, r) {
   ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
 }
 // sprite centred on (x, y), drawn w wide
+function sheetOf(f) { return f[6] ? ATLAS2 : ATLAS; }      // a seventh number marks a frame on the dance sheet
 function spr(name, x, y, w, o) {
-  const f = FR[name]; if (!ATLAS || !f) return; o = o || {};
+  const f = FR[name], im = f && sheetOf(f); if (!im) return; o = o || {};
   const h = w * f[3] / f[2];
   ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); if (o.alpha != null) ctx.globalAlpha *= o.alpha;
-  ctx.drawImage(ATLAS, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); ctx.restore();
+  ctx.drawImage(im, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); ctx.restore();
 }
 // sprite scaled so its own height is `size`
 function sprH(name, x, y, size, o) { const f = FR[name]; if (f) spr(name, x, y, size * f[2] / f[3], o); }
@@ -794,17 +798,17 @@ let tcv = null, tctx = null;
 function washed(f, col, a) {
   if (!tcv) { tcv = document.createElement('canvas'); tctx = tcv.getContext('2d'); }
   if (tcv.width !== f[2] || tcv.height !== f[3]) { tcv.width = f[2]; tcv.height = f[3]; } else tctx.clearRect(0, 0, f[2], f[3]);
-  tctx.globalCompositeOperation = 'source-over'; tctx.globalAlpha = 1; tctx.drawImage(ATLAS, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+  tctx.globalCompositeOperation = 'source-over'; tctx.globalAlpha = 1; tctx.drawImage(sheetOf(f), f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
   tctx.globalCompositeOperation = 'source-atop'; tctx.globalAlpha = a; tctx.fillStyle = col; tctx.fillRect(0, 0, f[2], f[3]);
   return tcv;
 }
 // character frame with its foot anchor on (x, y)
 function chr(name, x, y, sc, o) {
-  const f = FR[name]; if (!ATLAS || !f) return; o = o || {};
+  const f = FR[name], im = f && sheetOf(f); if (!im) return; o = o || {};
   ctx.save(); ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot);
   ctx.scale((o.flip ? -1 : 1) * sc * (o.sx || 1), sc * (o.sy || 1));
   if (o.wash) ctx.drawImage(washed(f, o.wash[0], o.wash[1]), 0, 0, f[2], f[3], -f[4], -f[5], f[2], f[3]);
-  else ctx.drawImage(ATLAS, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
+  else ctx.drawImage(im, f[0], f[1], f[2], f[3], -f[4], -f[5], f[2], f[3]);
   ctx.restore();
 }
 function shadow(x, y, w) { ctx.fillStyle = 'rgba(53,53,65,.22)'; ell(x, y, w, w * 0.26); ctx.fill(); }
@@ -832,12 +836,30 @@ function heroFrame() {
   if (a.k === 'shoot') return 'hero_shoot' + Math.min(3, Math.floor(a.t * 21));
   if (a.k === 'cheer') return 'hero_cheer' + (Math.floor(a.t * 5) % 2);
   if (a.k === 'die') return 'hero_die' + Math.min(3, Math.floor(a.t * 9));
-  // nothing left to fire: he dances. While darts or a super are still in play he keeps the blaster up.
-  if (!CALM && run.ammo === 0 && !run.specials.length && !run.sup && !run.supQ.length) return danceFrame(time);
+  if (dancing()) return danceFrame(time - (run.danceT0 || 0), run.danceSlot || 0);
   return 'hero_idle' + (Math.floor(time * 7) % 6);
 }
-// dance loops of six frames, eight frames a second, a new dance every three seconds
-function danceFrame(t) { const n = 'hero_dance' + (Math.floor(t / 3) % (DATA.dances || 4)) + '_' + (Math.floor(t * 8) % 6); return FR[n] ? n : 'hero_idle' + (Math.floor(t * 7) % 6); }
+// Nothing left to fire: he dances. While darts or a super are still in play he keeps the blaster up.
+function dancing() { return !!run && !CALM && run.ammo === 0 && !run.specials.length && !run.sup && !run.supQ.length; }
+// The dances are loops of DATA.danceN frames each, DATA.danceFps frames a second. A dance runs for about three seconds,
+// cut at the end of a loop, and then the next one in the list starts; the straight-arm side swing (6) is every third.
+// Each time he starts dancing he picks up at the next place in the list.
+const DANCE_LIST = [6, 0, 2, 6, 3, 7, 6, 1, 5, 6, 4], DANCE_FPS = DATA.danceFps || 15;
+const DANCE_DUR = DANCE_LIST.map(d => { const loop = ((DATA.danceN || [])[d] || 1) / DANCE_FPS; return Math.max(2, Math.round(3 / loop)) * loop; });
+const DANCE_ALL = DANCE_DUR.reduce((a, b) => a + b, 0);
+let danceSlot = -1;
+function danceTick() {
+  const d = dancing(); if (d && !run.dancing) { run.danceT0 = time; danceSlot = (danceSlot + 1) % DANCE_LIST.length; run.danceSlot = danceSlot; }
+  run.dancing = d;
+}
+// the frame t seconds into a spell of dancing that began at place `slot` in the list
+function danceFrame(t, slot) {
+  const idle = 'hero_idle' + (Math.floor(time * 7) % 6); if (!ATLAS2 || !DATA.danceN) return idle;
+  t = (t % DANCE_ALL + DANCE_ALL) % DANCE_ALL; let i = (slot || 0) % DANCE_LIST.length;
+  while (t >= DANCE_DUR[i]) { t -= DANCE_DUR[i]; i = (i + 1) % DANCE_LIST.length; }
+  const d = DANCE_LIST[i], n = 'hero_dance' + d + '_' + (Math.floor(t * DANCE_FPS + 1e-6) % DATA.danceN[d]);
+  return FR[n] ? n : idle;
+}
 // the dance frames are stored smaller than the other shooter frames
 function heroScale(frame) { return 74 / DATA.hero.height * (frame.indexOf('hero_dance') === 0 ? DATA.danceScale || 1 : 1); }
 // where the head is in a frame, so the space helmet follows it
@@ -1348,7 +1370,7 @@ function drawMenuLane() {
   const BG = BGS[WORLDS[wi].bg];
   ctx.fillStyle = WORLDS[wi].sky; ctx.fillRect(0, LT, W, LB - LT);
   if (BG) ctx.drawImage(BG, -4, LB - 320, W + 8, 320);
-  shadow(hero.x, hero.y, 21); drawHeroAt(hero.x, hero.y, CALM ? 'hero_idle0' : danceFrame(time));
+  shadow(hero.x, hero.y, 21); drawHeroAt(hero.x, hero.y, CALM ? 'hero_idle0' : danceFrame(time, 0));
   const zs = [['zw', WALK8, 250, rowY(0), 62, 9], ['zb', WALK8, 318, rowY(2), 84, 7], ['zr', ['run0', 'run1', 'run2'], 366, rowY(1), 54, 10]];
   zs.sort((a, b) => a[3] - b[3]);
   for (const z of zs) { shadow(z[2], z[3], z[4] * 0.3); chr(z[0] + '_' + z[1][Math.floor(time * z[5]) % z[1].length], z[2], z[3], z[4] / DATA.zombieH, {flip: true}); }
@@ -1469,7 +1491,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { get time() { return time; }, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
+window.__bs = { get time() { return time; }, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DANCE_LIST, DANCE_DUR, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },

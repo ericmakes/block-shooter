@@ -71,9 +71,29 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // ---- dances: with nothing to fire the shooter dances; with darts loaded he aims
   r = await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 30; i++) bs.step(1 / 60); bs.pickCard(0); for (let i = 0; i < 40; i++) bs.step(1 / 60); bs.run.ammo = 0; bs.run.spawnT = 999; bs.zombies.length = 0; return { ph: bs.ph, wave: bs.run.wave }; });
   check('dance test is in play', r.ph === 'play', r);
-  const seen = {};
-  for (let i = 0; i < 8; i++) { await page.step(i ? 3.0 : 0.2); r = await page.evaluate(() => { const bs = window.__bs; const t = bs.time; return Math.floor(t / 3) % 8; }); seen[r] = 1; await page.shot('h_dance' + i); }
-  check('dances: all eight loops come round', Object.keys(seen).length === 8, Object.keys(seen));
+  await page.waitForFunction('window.__bs.danceReady');
+  r = await page.evaluate(() => { const bs = window.__bs, F = bs.DATA.frames, N = bs.DATA.danceN; let missing = 0, off = 0, total = 0;
+    N.forEach((n, d) => { for (let i = 0; i < n; i++) { const f = F['hero_dance' + d + '_' + i]; total++; if (!f) missing++; else if (f[6] !== 1) off++; } });
+    return { dances: N.length, total, missing, off, fps: bs.DATA.danceFps }; });
+  check('dances: eight loops, every frame present and on the dance sheet', r.dances === 8 && r.missing === 0 && r.off === 0 && r.fps >= 12, r);
+  // one spell of dancing, stepped at 60 Hz for a full turn of the play list
+  r = await page.evaluate(() => { const bs = window.__bs; bs.step(1 / 60); const all = bs.DANCE_DUR.reduce((a, b) => a + b, 0), seq = [];
+    for (let i = 0; i < Math.round(all * 60); i++) { bs.step(1 / 60); seq.push(bs.heroFrame()); }
+    const N = bs.DATA.danceN, seen = {}, time = {}; let notDance = 0, skips = 0, changes = 0;
+    for (let i = 0; i < seq.length; i++) { const m = /^hero_dance(\d+)_(\d+)$/.exec(seq[i]); if (!m) { notDance++; continue; } seen[m[1]] = 1; time[m[1]] = (time[m[1]] || 0) + 1 / 60;
+      const q = i && /^hero_dance(\d+)_(\d+)$/.exec(seq[i - 1]); if (q && seq[i] !== seq[i - 1]) { changes++; if (q[1] === m[1] && (+q[2] + 1) % N[+m[1]] !== +m[2]) skips++; } }
+    return { first: seq[0], slot: bs.run.danceSlot, want: bs.DANCE_LIST[bs.run.danceSlot], seen: Object.keys(seen).length, notDance, skips, perSec: +(changes / all).toFixed(1), swing: +(time[6] / all).toFixed(2), all: +all.toFixed(1) }; });
+  check('dances: a spell starts on the dance at his place in the list', r.first.indexOf('hero_dance' + r.want + '_') === 0, r);
+  check('dances: all eight loops come round in one turn of the list', r.seen === 8 && r.notDance === 0, r);
+  check('dances: about fifteen frames a second and no frame skipped inside a loop', r.perSec > 13.5 && r.perSec <= 15.2 && r.skips === 0, r);
+  check('dances: the side swing takes about a third of the time', r.swing > 0.3 && r.swing < 0.45, r);
+  r = await page.evaluate(() => { const bs = window.__bs, was = bs.run.danceSlot; bs.run.ammo = 8; bs.step(1 / 60); const aim = bs.heroFrame(); bs.run.ammo = 0; bs.step(1 / 60); bs.step(1 / 60);
+    return { aim, now: bs.heroFrame(), was, slot: bs.run.danceSlot, n: bs.DANCE_LIST.length }; });
+  check('dances: darts loaded stops the dance, and the next spell starts on the next dance', r.aim.indexOf('hero_idle') === 0 && r.now.indexOf('hero_dance') === 0 && r.slot === (r.was + 1) % r.n, r);
+  // pictures: the side swing, every third frame, then one frame of each other dance
+  await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 60 * 40 && bs.heroFrame() !== 'hero_dance6_0'; i++) bs.step(1 / 60); });
+  for (let i = 0; i < 8; i++) { await page.shot('h_swing' + i); await page.step(0.2); }
+  for (const d of [0, 1, 2, 3, 4, 5, 7]) { await page.evaluate((d) => { const bs = window.__bs; const calm = () => { bs.zombies.length = 0; bs.run.spawnT = 999; bs.run.hp = bs.run.maxHp; bs.step(1 / 60); }; for (let i = 0; i < 60 * 40 && bs.heroFrame().indexOf('hero_dance' + d + '_') !== 0; i++) calm(); for (let i = 0; i < 20; i++) calm(); }, d); await page.shot('h_dance' + d); }
   await page.evaluate(() => { const bs = window.__bs; bs.setWorld(3); bs.run.ammo = 0; bs.run.spawnT = 999; }); await page.step(0.4); await page.shot('h_dance_space');
   r = await page.evaluate(() => { const bs = window.__bs; bs.run.ammo = 8; bs.draw(); return true; }); await page.shot('h_aiming');
   await page.context().close();
