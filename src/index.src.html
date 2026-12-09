@@ -1264,7 +1264,32 @@ function drawMenu() {
     ctx.fillStyle = on ? (sel ? WORLDS[i].chip : CREAM) : '#8d8fa8'; rr(r[0], r[1], r[2], r[3], 11); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; ctx.stroke();
     if (on) dtxt(WORLDS[i].name, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, 12.5, OUT);
     else { const lx = r[0] + r[2] / 2, ly = r[1] + r[3] / 2 + 3; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly - 5, 5, PI, 0); ctx.stroke(); ctx.fillStyle = OUT; rr(lx - 7.5, ly - 5, 15, 11, 3); ctx.fill(); }
+    drawPeek(i);
   }
+}
+// Sneak peek under each world chip: a slice of that world's scenery, a zombie as it looks there, and the three supers
+// only that world has. A locked world shows the wave that opens it. Drawn only when the screen is tall enough.
+const PEEK = [{cx: 0.26, yb: 500}, {cx: 0.42, yb: 500}, {cx: 0.72, yb: 500}, {cx: 0.8, yb: 400}];   // where to cut each 800x640 background
+function peekRect(i) { const r = worldRect(i), y = r[1] + r[3] + 9, h = Math.min(150, H - y - 12); return h >= 84 ? [r[0], y, r[2], h] : null; }
+function drawPeek(i) {
+  const r = peekRect(i); if (!r) return;
+  const w = WORLDS[i], on = save.unl[i], sel = i === save.start, artH = r[3] - 32, BG = BGS[w.bg];
+  ctx.save(); rr(r[0], r[1], r[2], r[3], 11); ctx.clip();
+  ctx.fillStyle = w.sky; ctx.fillRect(r[0], r[1], r[2], artH);
+  if (BG) { const sw = BG.width * 0.375, sh = sw * artH / r[2], P = PEEK[i], sy = Math.max(0, P.yb / 640 * BG.height - sh), sx = clamp(P.cx * BG.width - sw / 2, 0, BG.width - sw); ctx.drawImage(BG, sx, sy, sw, sh, r[0], r[1], r[2], artH); }
+  const zx = r[0] + r[2] * 0.64, zy = r[1] + artH - 5, zh = 34;
+  shadow(zx, zy, zh * 0.3); chr('zw_' + WALK8[CALM ? 0 : Math.floor(time * 9 + i * 2) % 8], zx, zy, zh / DATA.zombieH, {flip: true});
+  if (i === 3) helmet(zx - zh * 0.03, zy - zh * 0.74, zh * 0.3);
+  ctx.fillStyle = CREAM; ctx.fillRect(r[0], r[1] + artH, r[2], r[3] - artH); ctx.fillStyle = OUT; ctx.fillRect(r[0], r[1] + artH - 1.25, r[2], 2.5);
+  w.supers.forEach((k, j) => superIcon(k, r[0] + r[2] / 2 + (j - 1) * 26, r[1] + artH + 16, 18));
+  if (!on) {
+    ctx.fillStyle = 'rgba(53,53,65,.62)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
+    const lx = r[0] + r[2] / 2, ly = r[1] + artH / 2 - 4, away = (i - save.start + WORLDS.length) % WORLDS.length;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly - 6, 6, PI, 0); ctx.stroke(); ctx.fillStyle = '#ffffff'; rr(lx - 9, ly - 6, 18, 13, 3.5); ctx.fill();
+    dtxt('WAVE ' + (away * WAVES_PER_WORLD + 1), lx, ly + 22, 13, '#ffffff');
+  }
+  ctx.restore();
+  ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; rr(r[0], r[1], r[2], r[3], 11); ctx.stroke();
 }
 const worldRect = i => { const r = R_PLAY(), w = 86, g = 7, x0 = W / 2 - (4 * w + 3 * g) / 2; return [x0 + i * (w + g), r[1] + 96, w, 32]; };
 const R_MENU = () => { const r = R_AGAIN(); return [W / 2 - 62, r[1] + 68, 124, 36]; };
@@ -1320,7 +1345,7 @@ function onDown(p, id) {
   if (scr === 'menu') {
     if (hit(p, R_NOADS)) { tapNoAds(); return; }
     if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
-    for (let i = 0; i < WORLDS.length; i++) if (save.unl[i] && hit(p, worldRect(i))) { save.start = i; setWorld(i); persist(); sfx.ui(); }
+    for (let i = 0; i < WORLDS.length; i++) { const pk = peekRect(i); if (save.unl[i] && (hit(p, worldRect(i)) || (pk && hit(p, pk)))) { save.start = i; setWorld(i); persist(); sfx.ui(); } }
     return;
   }
   if (paused) { setPaused(false); return; }
@@ -1405,7 +1430,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
+window.__bs = { peekRect, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
