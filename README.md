@@ -8,7 +8,7 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - An upgrade is picked after each wave. A boss arrives every fifth wave.
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
-- The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows its scenery and its three own supers; a locked card shows the wave that opens it.
+- The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows the shooter standing in its scenery, and its three own supers; a locked card shows the wave that opens it.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
 
 Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space, P to pause, M to mute.

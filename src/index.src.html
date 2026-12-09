@@ -1267,7 +1267,7 @@ function drawMenu() {
     drawPeek(i);
   }
 }
-// Sneak peek under each world chip: a slice of that world's scenery, a zombie as it looks there, and the three supers
+// Sneak peek under each world chip: the shooter standing in that world's scenery (bubble helmet in Space), and the three supers
 // only that world has. A locked world shows the wave that opens it. Drawn only when the screen is tall enough.
 const PEEK = [{cx: 0.26, yb: 500}, {cx: 0.42, yb: 500}, {cx: 0.72, yb: 500}, {cx: 0.8, yb: 400}];   // where to cut each 800x640 background
 function peekRect(i) { const r = worldRect(i), y = r[1] + r[3] + 9, h = Math.min(150, H - y - 12); return h >= 84 ? [r[0], y, r[2], h] : null; }
@@ -1277,9 +1277,9 @@ function drawPeek(i) {
   ctx.save(); rr(r[0], r[1], r[2], r[3], 11); ctx.clip();
   ctx.fillStyle = w.sky; ctx.fillRect(r[0], r[1], r[2], artH);
   if (BG) { const sw = BG.width * 0.375, sh = sw * artH / r[2], P = PEEK[i], sy = Math.max(0, P.yb / 640 * BG.height - sh), sx = clamp(P.cx * BG.width - sw / 2, 0, BG.width - sw); ctx.drawImage(BG, sx, sy, sw, sh, r[0], r[1], r[2], artH); }
-  const zx = r[0] + r[2] * 0.64, zy = r[1] + artH - 5, zh = 34;
-  shadow(zx, zy, zh * 0.3); chr('zw_' + WALK8[CALM ? 0 : Math.floor(time * 9 + i * 2) % 8], zx, zy, zh / DATA.zombieH, {flip: true});
-  if (i === 3) helmet(zx - zh * 0.03, zy - zh * 0.74, zh * 0.3);
+  const hx = r[0] + r[2] * 0.46, hy = r[1] + artH - 6, hh = clamp(artH * 0.6, 42, 70);   // the shooter, front and centre
+  shadow(hx, hy, hh * 0.28); chr('hero_idle' + (CALM ? 0 : Math.floor(time * 7 + i * 2) % 6), hx, hy, hh / DATA.hero.height);
+  if (i === 3) helmet(hx + hh * 0.04, hy - hh * 0.81, hh * 0.23);
   ctx.fillStyle = CREAM; ctx.fillRect(r[0], r[1] + artH, r[2], r[3] - artH); ctx.fillStyle = OUT; ctx.fillRect(r[0], r[1] + artH - 1.25, r[2], 2.5);
   w.supers.forEach((k, j) => superIcon(k, r[0] + r[2] / 2 + (j - 1) * 26, r[1] + artH + 16, 18));
   if (!on) {
