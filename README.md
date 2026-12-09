@@ -8,6 +8,7 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - A boost is picked after each wave. REFRESH swaps the three boosts on offer for 10 coins, as often as the coins last. A boss arrives every fifth wave.
 - Coins come from zombies. Those left when a run ends are banked and buy permanent boosts in the SHOP on the menu: Tough Vest (start health), Full Pockets (start darts) and Wave Bonus (coins per wave cleared), five levels each.
+- Free darts are charged for, quietly. The Supply Crate boost (+30 darts) and the Dart Crate wheel prize (+40 darts) bring extra zombies worth half of what those darts can stop, counted in walkers at the darts' current strength: they join the wave under way, or the next wave when none is. Nothing on screen says so. Darts from cleared rows and the Full Pockets starting darts are not charged.
 - With nothing left to fire, the shooter dances: eight loops (dab, robot, twist, disco point, head-bang with air guitar, arm letters, a straight-arm side swing and a bent-arm side swing), 140 frames in all, drawn at fifteen frames a second. Each dance runs for about three seconds and the list moves on; the straight-arm side swing comes round every third turn, faced square on with the hips swinging the opposite way to the arms and the blaster put away. With darts loaded he keeps the blaster up.
 - A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
 - The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu. On screens tall enough, a sneak-peek card under each world chip shows the shooter standing in its scenery, and its three own supers; a locked card shows the wave that opens it.
@@ -86,6 +87,7 @@ node tools/test.js "$PWD/site" /tmp/bot bot 2.4 0.06 3  # balance bot: seconds p
 node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel odds, the one-wheel-block rule
 node tools/ads.js "$PWD/site" /tmp/ads                # the ad adapter with each provider, and the new screens
 node tools/coins.js "$PWD/site" /tmp/coins            # boost refresh, bank, shop, dances
+node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 ```
@@ -120,3 +122,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 7. Elbows and knees for the shooter, and eight dance loops.
 8. Fluid dances: eased frames at fifteen a second on a sheet of their own; the straight-arm side swing re-posed square on with a hip swing, and played every third turn.
 9. Arms no longer pass through the body in any dance: they go in front of it or behind it, checked frame by frame.
+10. Smaller shooter in the sneak-peek cards. Free darts bring extra zombies worth half the darts, with nothing shown.

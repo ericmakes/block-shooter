@@ -108,7 +108,7 @@ const UPG = [
   {id: 'power', name: 'Big Bang', desc: 'Special ammo hits 40% harder', icon: 'ic_grenade', max: 6, apply(r) { r.power *= 1.4; }},
   {id: 'heal', name: 'Patch Up', desc: 'Heal 40 and +15 max health', icon: 'ic_heart', max: 99, apply(r) { r.maxHp += 15; r.hp = Math.min(r.maxHp, r.hp + 40); bump.hp = 1; }},
   {id: 'push', name: 'Spring Darts', desc: 'Darts knock zombies back', icon: 'ic_spring', max: 3, apply(r) { r.push += 1; }},
-  {id: 'crate', name: 'Supply Crate', desc: '+30 darts for the next volley', icon: 'ic_crate', max: 99, apply(r) { r.ammo += 30; bump.ammo = 1; }},
+  {id: 'crate', name: 'Supply Crate', desc: '+30 darts for the next volley', icon: 'ic_crate', max: 99, apply(r) { r.ammo += 30; bump.ammo = 1; freeDarts(30); }},
   {id: 'lucky', name: 'Lucky Blocks', desc: 'Special blocks give one more shot', icon: 'ic_star', max: 2, apply(r) { r.lucky += 1; }},
 ];
 
@@ -260,7 +260,7 @@ function startRun() {
     t: 0, wave: 0, hp: 100, maxHp: 100, ammo: 0, specials: [], coins: 0, kills: 0,
     dmg: 10, rate: 0.11, clip: 0, power: 1, push: 0, lucky: 1, upg: {},
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
-    spawnList: [], spawnT: 0, gap: 3, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
+    spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
     revived: false, goldVisit: -1, goldQ: 0, rerolled: false, backPh: 'play', backT: 0,
@@ -397,7 +397,17 @@ function startWave() {
   run.wave++; const n = run.wave, list = [];
   const nw = (run.w0 + Math.floor((n - 1) / WAVES_PER_WORLD)) % WORLDS.length, moved = nw !== wi;
   if (moved) { setWorld(nw); if (!save.unl[nw]) { save.unl[nw] = 1; persist(); } }
-  let budget = 3.5 + n * 1.7, brutes = n < 4 ? 0 : n < 6 ? n - 3 : 99;
+  for (const k of horde(n, 3.5 + n * 1.7 + dartTax(run.debt || 0, n), n < 4 ? 0 : n < 6 ? n - 3 : 99)) list.push(k);
+  run.debt = 0;
+  if (n % 5 === 0) list.splice(Math.floor(list.length * 0.6), 0, 'k');
+  run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = n === 1 ? 3.5 : 1.8;
+  run.gap = Math.max(1.1, 3.6 - n * 0.14);
+  ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
+  if (moved) { setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); ADS.interstitial(); } else setBanner('WAVE ' + n, '#ffffff', 1.5);
+}
+// zombie kinds for wave n worth `budget`: a walker or a runner costs 1, a brute 3
+function horde(n, budget, brutes) {
+  const list = [];
   while (budget > 0.5) {
     const opts = ['w', 'w'];
     if (n >= 2) opts.push('r'); if (n >= 4) opts.push('b'); if (n >= 7) opts.push('b', 'r');
@@ -405,15 +415,23 @@ function startWave() {
     if (k === 'b') brutes--;
     list.push(k); budget -= ZTYPE[k].cost;
   }
-  if (n % 5 === 0) list.splice(Math.floor(list.length * 0.6), 0, 'k');
-  run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = n === 1 ? 3.5 : 1.8;
-  run.gap = Math.max(1.1, 3.6 - n * 0.14);
-  ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
-  if (moved) { setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); ADS.interstitial(); } else setBanner('WAVE ' + n, '#ffffff', 1.5);
+  return list;
+}
+const waveHp = n => (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1);      // how much tougher zombies are in wave n
+// Free darts are paid for, quietly. A crate of darts (the Supply Crate card, the Dart Crate wheel prize) brings extra zombies
+// worth DART_TAX of what those darts can stop, counted in walkers at the darts' current strength. Nothing on screen says so.
+// Darts earned by clearing rows, and the starting darts bought in the shop, bring none.
+const DART_TAX = 0.5;
+function dartTax(darts, n) { return DART_TAX * darts * run.dmg / (ZTYPE.w.hp * waveHp(n)); }
+function freeDarts(darts) {
+  if (ph === 'play' && run.waveTotal > 0 && run.hp > 0) {      // a wave is under way: the extra zombies join the end of it
+    const more = horde(run.wave, dartTax(darts, run.wave), run.wave < 6 ? 0 : 99);
+    for (const k of more) run.spawnList.push(k); run.waveTotal += more.length;
+  } else run.debt = (run.debt || 0) + darts;                   // between waves: the next wave is that much bigger
 }
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
-  const hp = Math.round(T.hp * (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1) * (T.boss ? 1 + 0.6 * (n / 5 - 1) : 1));
+  const hp = Math.round(T.hp * waveHp(n) * (T.boss ? 1 + 0.6 * (n / 5 - 1) : 1));
   zombies.push({id: ++zid, k, row, lim: 0, x: W + 26, y: rowY(row) + rnd(-3, 3), hp, maxHp: hp, pend: 0, sp: T.sp * rnd(0.9, 1.1) * (n < 3 ? 0.7 + 0.1 * n : 1), dmg: Math.round(T.dmg * (1 + 0.02 * (n - 1))), h: T.h,
     at: rnd(0, 1), state: 'walk', atkT: 0, swing: 0, bit: false, flash: 0, frozen: 0, burn: 0, burnAcc: 0, kb: 0, dead: false, dt: 0, fl: null});
 }
@@ -563,7 +581,7 @@ function startSuper(k) {
   else if (k === 'laser') { s.dur = 3; play('crit', 0.7, 0.7); }
   else if (k === 'hole') { s.dur = 3.6; s.hx = W * 0.68; s.hy = hero.y - 30; play('deny', 0.5, 0.6); }
   else if (k === 'coins') { s.dur = 0.8; for (let i = 0; i < 3; i++) addCoins(hero.x + 50 + i * 26, hero.y - 80 - i * 8, 10); }
-  else if (k === 'crate') { s.dur = 0.5; for (let i = 0; i < 40; i++) flyers.push({k: 'dart', x0: hero.x + 64 + rnd(-18, 18), y0: LT + 30 + rnd(-10, 10), x1: hero.x + 6, y1: hero.y + 26, t: -i * 0.02, dur: 0.45}); }
+  else if (k === 'crate') { s.dur = 0.5; freeDarts(40); for (let i = 0; i < 40; i++) flyers.push({k: 'dart', x0: hero.x + 64 + rnd(-18, 18), y0: LT + 30 + rnd(-10, 10), x1: hero.x + 6, y1: hero.y + 26, t: -i * 0.02, dur: 0.45}); }
   else if (k === 'shield') { s.dur = 0.6; run.shieldT = 12; play('heal', 0.7); }
   else if (k === 'lightning') {
     s.dur = 0.6; s.bolts = []; play('crit', 0.8); play('blast', 0.5, 1.4); if (!CALM) shake = 8;
@@ -1491,7 +1509,7 @@ playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { get time() { return time; }, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DANCE_LIST, DANCE_DUR, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
+window.__bs = { get time() { return time; }, ZTYPE, dartTax, DART_TAX, freeDarts, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DANCE_LIST, DANCE_DUR, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
