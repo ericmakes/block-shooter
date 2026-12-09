@@ -15,15 +15,15 @@ Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space
 
 ## Super powers
 
-Every wheel has ten wedges, two of each rank. A wedge's size is its chance, so the wheel leans towards the low ranks. Each rank's first super is on every wheel; the second depends on the world.
+Every wheel has ten equal wedges, two of each rank. The pick is weighted towards the low ranks behind the scenes; the game never shows the odds. For ranks 3 to 5, one super is on every wheel and the other depends on the world.
 
-| Rank | Chance per spin | On every wheel | Backyard | Ice | Lava | Space |
-|---|---|---|---|---|---|---|
-| 1 | 30% | Coin Shower (+30 coins), Dart Crate (+40 darts) | | | | |
-| 2 | 24% | Bubble Shield (12 seconds without bites), Big Gun (10 seconds of free rapid fire) | | | | |
-| 3 | 18% | Lightning (zaps every zombie on screen) | Bee Swarm | Snowball (freezes what it hits) | Magma Wave (sets zombies burning) | Laser Beam |
-| 4 | 15% | Mega Missile | Boulder | Blizzard (freezes everything) | Meteor Shower | Black Hole |
-| 5 | 12% | Giant Charge | Tornado (tosses zombies) | Giant Snowman (freezes) | Eruption (lava bombs, everything burns) | Flying Saucer (lifts zombies away) |
+| Rank | On every wheel | Backyard | Ice | Lava | Space |
+|---|---|---|---|---|---|
+| 1 | Coin Shower (+30 coins), Dart Crate (+40 darts) | | | | |
+| 2 | Bubble Shield (12 seconds without bites), Big Gun (10 seconds of free rapid fire) | | | | |
+| 3 | Lightning (zaps every zombie on screen) | Bee Swarm | Snowball (freezes what it hits) | Magma Wave (sets zombies burning) | Laser Beam |
+| 4 | Mega Missile | Boulder | Blizzard (freezes everything) | Meteor Shower | Black Hole |
+| 5 | Giant Charge | Tornado (tosses zombies) | Giant Snowman (freezes) | Eruption (lava bombs, everything burns) | Flying Saucer (lifts zombies away) |
 
 Rank 1 and 2 have two supers on every wheel and none per world. The weights are `RANK_W` in the source, the gap between wheel blocks is `WHEEL_GAP`.
 
@@ -76,4 +76,4 @@ Rebuilding the atlas needs the packs checked out (the build used github.com/AAyb
 1. Real-time version: blocks and zombies both run in real time; darts are stored in a clip.
 2. Turn rule: the board waits while each volley fires; zombies queue in rows.
 3. Super-spin wheel, eleven super powers, and the Ice, Lava and Space worlds.
-4. Ranked wheel: nineteen super powers in five ranks, weighted towards the low ranks; one super-spin block on the board at a time.
+4. Ranked wheel: nineteen super powers in five ranks, equal wedges with a hidden weighting towards the low ranks; one super-spin block on the board at a time.

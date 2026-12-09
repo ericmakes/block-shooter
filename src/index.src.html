@@ -86,7 +86,7 @@ const WORLDS = [
 ];
 const WAVES_PER_WORLD = 3;
 // Super powers won on the wheel, ranked 1 (least cool) to 5 (coolest). COMMON is on every wheel; each world adds three of its own.
-// Every wheel has two wedges of each rank; wedges are sized by RANK_W, so the odds fall from 30% (rank 1) to 12% (rank 5).
+// Every wheel has two wedges of each rank, all drawn the same size. RANK_W weights the pick behind the scenes, so low ranks land more often; nothing on screen shows the odds.
 const SUPER = {
   coins: {name: 'COIN SHOWER', col: '#ffd23c', rank: 1}, crate: {name: 'DART CRATE', col: '#ffb46b', rank: 1},
   shield: {name: 'BUBBLE SHIELD', col: '#9be7ff', rank: 2}, gun: {name: 'BIG GUN', col: '#ff8a3c', rank: 2},
@@ -539,11 +539,11 @@ function superUpdate(dt) {
   } else done = s.t >= (s.dur || 0.6);
   if (done) run.sup = null;
 }
-// the super-spin wheel: spins by itself; wedge size follows rank, so low ranks come up most
+// the super-spin wheel: spins by itself; equal wedges, weighted pick
 function startWheel() {
   run.wheelQ--; run.wheelMark = run.spawned;
   const set = shuffle(COMMON.concat(WORLDS[wi].supers)), wts = set.map(k => RANK_W[SUPER[k].rank]), tot = wts.reduce((a, b) => a + b, 0);
-  let acc = 0; const arcs = wts.map(w => { const a = acc; acc += w / tot * TAU; return [a, acc]; });
+  const arcs = set.map((_, i) => [i * TAU / set.length, (i + 1) * TAU / set.length]);
   let r = Math.random() * tot, idx = 0; while (idx < set.length - 1 && r >= wts[idx]) { r -= wts[idx]; idx++; }
   const a0 = rnd(0, TAU), land = arcs[idx][0] + (arcs[idx][1] - arcs[idx][0]) * rnd(0.2, 0.8);
   let a1 = -PI / 2 - land; while (a1 < a0 + TAU * 3) a1 += TAU;   // the landing point of the winning wedge stops under the pointer
@@ -552,7 +552,7 @@ function startWheel() {
 function wheelAngle() { const w = run.wheel, u = clamp(w.t / WHEEL_SPIN, 0, 1); return w.a0 + (w.a1 - w.a0) * (1 - Math.pow(1 - u, 3)); }
 function wheelUpdate(dt) {
   const w = run.wheel; w.t += dt;
-  const tick = Math.floor(wheelAngle() / (TAU / 12));
+  const tick = Math.floor(wheelAngle() / (TAU / w.set.length));
   if (w.t < WHEEL_SPIN && tick !== w.last) { w.last = tick; play('tick', 0.5, 1.2, 0.03); }
   if (!w.landed && w.t >= WHEEL_SPIN) { w.landed = true; play('star', 0.8); play('special', 0.6); if (!CALM) shake = 4; }
   if (w.t >= WHEEL_SPIN + WHEEL_SHOW) { run.supQ.push(w.set[w.idx]); run.wheel = null; }
