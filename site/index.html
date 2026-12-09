@@ -665,10 +665,11 @@ function horde(n, budget, brutes) {
 }
 // How much tougher zombies are in wave n, how many come, and how much tougher its boss is. Up to EASE_FROM the first curve;
 // from there to the last wave a gentler one; after the last wave it steepens again. The numbers were set with the bot (one
-// shape every 2.4 s, 6% stray placements, 1,000 runs a setting): a run with no boosts bought reaches wave 12 of 20 at the
-// median and finishes 6 times in 100; with every boost bought it reaches wave 15 and finishes 14 times in 100. Bosses stay
-// the places where runs end: 1.0, 1.2, 1.4 and 1.6 times a boss's strength at waves 5, 10, 15 and 20.
-let EASE_FROM = 5, LATE_HP = 1.03, LATE_N = 0.8, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
+// shape every 2.4 s, 6% stray placements, 2,000 runs a setting): a run with no boosts bought reaches wave 19 of 20 at the
+// median and finishes about 30 times in 100; with every boost bought it reaches wave 20 and finishes 41 times in 100; with
+// Turbo Mode alone 65 in 100, with everything 77 in 100. Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
+// times a boss's strength at waves 5, 10, 15 and 20.
+let EASE_FROM = 4, LATE_HP = 1.01, LATE_N = 0.5, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
 const waveHp0 = n => (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1);
 const waveHp = n => n <= EASE_FROM ? waveHp0(n) : waveHp0(EASE_FROM) * Math.pow(LATE_HP, Math.min(n, END_WAVE) - EASE_FROM) * Math.pow(1.08, Math.max(0, n - END_WAVE));
 const waveBudget = n => 3.5 + 1.7 * Math.min(n, EASE_FROM) + LATE_N * Math.max(0, Math.min(n, END_WAVE) - EASE_FROM) + 1.7 * Math.max(0, n - END_WAVE);

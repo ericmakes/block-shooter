@@ -43,10 +43,10 @@ const FAR = '[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":9999
     o.late = Math.abs(bs.waveHp(E + 3) / bs.waveHp(E + 2) - bs.LATE_HP) < 1e-9 && Math.abs(bs.waveBudget(E + 3) - bs.waveBudget(E + 2) - bs.LATE_N) < 1e-9;
     o.gentler = bs.waveHp(20) < old(20) && bs.waveBudget(20) <= 3.5 + 1.7 * 20 && bs.bossX(20) <= 2.8;
     o.after = Math.abs(bs.waveHp(23) / bs.waveHp(22) - 1.08) < 1e-9 && Math.abs(bs.waveBudget(23) - bs.waveBudget(22) - 1.7) < 1e-9;
-    o.boss5 = bs.bossX(5); o.hp20 = +bs.waveHp(20).toFixed(3); o.old20 = +old(20).toFixed(3); o.boss20 = +bs.bossX(20).toFixed(3);
+    o.boss5 = bs.bossX(5); o.boss5want = E >= 5 ? 1 : 1 + bs.BOSS_STEP * (E / 5 - 1) + bs.LATE_BOSS * (5 - E) / 5; o.hp20 = +bs.waveHp(20).toFixed(3); o.old20 = +old(20).toFixed(3); o.boss20 = +bs.bossX(20).toFixed(3);
     return o;
   });
-  check('waves: unchanged up to the easing point, gentler from there to wave 20, steep again after', a.early && a.late && a.gentler && a.after && a.end === 20 && a.boss5 === 1, a);
+  check('waves: unchanged up to the easing point, gentler from there to wave 20, steep again after', a.early && a.late && a.gentler && a.after && a.end === 20 && Math.abs(a.boss5 - a.boss5want) < 1e-9 && a.boss5 <= 1, a);
   a = await page.evaluate(() => {
     const bs = window.__bs, T = window.T, o = {}; bs.save.bank = 0; bs.startRun(); T.steps(0.5); bs.run.wave = 18; T.clearWave(); T.pick(); o.ph1 = T.clearWave(); T.pick();
     o.wave = bs.run.wave; o.banner = bs.run.banner && bs.run.banner.s; o.boss = bs.run.spawnList.indexOf('k') >= 0; o.won0 = bs.run.won; const c0 = bs.run.coins;
