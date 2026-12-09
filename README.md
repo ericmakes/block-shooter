@@ -1,8 +1,8 @@
 # Block Shooter
 
-A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half.
+A falling-block puzzle in the bottom half of the screen feeds a zombie lane in the top half. The board is nine wide and the seven shapes are made of three, four or five blocks.
 
-- Clearing rows loads darts for the shooter: 12, 26, 42 or 60 for one to four rows at once.
+- Clearing rows loads darts for the shooter: 10, 21, 34, 49 or 66 for one to five rows at once.
 - Every third shape carries one special block (bomb, fireball or freeze). It pays out when its row clears.
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
@@ -27,6 +27,27 @@ Every wheel has ten equal wedges, two of each rank. The pick is weighted towards
 
 Rank 1 and 2 have two supers on every wheel and none per world. The weights are `RANK_W` in the source, the gap between wheel blocks is `WHEEL_GAP`.
 
+## Ads and Remove ads
+
+All ad calls go through one adapter (`ADS` in the source). It picks a provider when an ad is asked for:
+
+| Provider | Used when | What it calls |
+|---|---|---|
+| `playables` | The page runs inside YouTube Playables (`ytgame.IN_PLAYABLES_ENV`) | `ytgame.ads.requestRewardedAd(id)`, `ytgame.ads.requestInterstitialAd()` |
+| `bridge` | A portal page or app wrapper defines `window.BSAds` | `BSAds.rewarded(id)` (resolves `true` when earned), `BSAds.interstitial()` |
+| `test` | `?ads=test` is in the address | A placeholder card, 1.6 s rewarded and 1.2 s interstitial |
+| `none` | Anything else | Nothing is shown and every rewarded offer is hidden |
+
+Placements:
+
+- Rewarded, only on a tap of a button that carries the AD tag: revive (once per run, `revive`), golden spin (once per world, a wheel of the rank 4 and 5 supers, `golden-spin`), new upgrade cards (once per pick, `new-cards`).
+- Interstitial: at a world change and between runs. Never in the first minute and never within two minutes of another ad.
+- While an ad is up the game is paused and silent.
+
+Remove ads is one saved switch (`save.noAds`). When on, interstitials never run and the rewarded perks are given without an ad (the tag reads FREE). A host sets it with `window.BSAds.noAds` at load or `BlockShooter.setNoAds(true)`. The menu shows a REMOVE ADS button only when the host offers a purchase (`BSAds.purchaseNoAds()` resolving `true`), or in test mode, where the button just flips the switch.
+
+Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and follows the host's pause and sound switches. Still to do for a Playables build: add the SDK script tag before the game script, move the save to `ytgame.game.saveData`/`loadData`, send the score, and run the Playables test suite. The Playables path has only been run against a mock of the SDK.
+
 ## Layout
 
 | Path | What it is |
@@ -34,7 +55,7 @@ Rank 1 and 2 have two supers on every wheel and none per world. The weights are 
 | `site/` | The deployed game: `index.html` plus `assets/` (atlas, lane background, fonts, sounds). Netlify publishes this folder. |
 | `src/index.src.html` | The source page. `tools/build_html.py` injects `site/assets/frames.json` into it to make `site/index.html`. |
 | `tools/build_assets.py` | Builds the sprite atlas, lane background, sound set and `provenance.json` from the asset packs. |
-| `tools/test.js`, `worlds.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, touch gestures, keyboard. |
+| `tools/test.js`, `worlds.js`, `ads.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, the ad adapter, touch gestures, keyboard. |
 | `render/` | three.js page and driver that render the blocky shooter and prop icons from 3D models. |
 | `netlify.toml` | Publish folder for Netlify. |
 
@@ -61,6 +82,7 @@ The check scripts expect Playwright and Google Chrome. Paths at the top of each 
 node tools/test.js "$PWD/site" /tmp/shots shots        # screenshots of each screen
 node tools/test.js "$PWD/site" /tmp/bot bot 2.4 0.06 3  # balance bot: seconds per piece, mistake rate, runs
 node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel odds, the one-wheel-block rule
+node tools/ads.js "$PWD/site" /tmp/ads                # the ad adapter with each provider, and the new screens
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 ```
@@ -77,3 +99,4 @@ Rebuilding the atlas needs the packs checked out (the build used github.com/AAyb
 2. Turn rule: the board waits while each volley fires; zombies queue in rows.
 3. Super-spin wheel, eleven super powers, and the Ice, Lava and Space worlds.
 4. Ranked wheel: nineteen super powers in five ranks, equal wedges with a hidden weighting towards the low ranks; one super-spin block on the board at a time.
+5. Nine-wide board with shapes of three, four and five blocks; ad adapter with rewarded revive, golden spin and new cards; Remove ads switch.

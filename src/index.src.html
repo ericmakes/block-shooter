@@ -22,18 +22,50 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 (() => {
 'use strict';
 const W = 400, PI = Math.PI, TAU = PI * 2, OUT = '#353541';
-const COLS = 10, HUD_H = 50;
+const COLS = 9, HUD_H = 50, CELL_MAX = 32;
 let CAB = '#5b6092', CAB_HI = '#7277ad', CAB_LO = '#484c78';   // cabinet colours, set per world
 const WELL = '#2b2b38', GRID = '#383849', CREAM = '#fff3c4';
 // vertical layout, set by layout(): H screen height, LT/LB lane top/bottom, CELL block size, ROWS board rows, BX/BY board origin, PX/PW side panel
 let H = 720, LT = HUD_H, LB = 290, CELL = 29, ROWS = 14, BX = 12, BY = 310, PX = 314, PW = 76, layoutLocked = false;
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Ad slots. No-ops until the YouTube Playables SDK (or an app ad SDK) is wired in;
-// verify call names and return values against that SDK's reference before shipping.
+// ---------- ads
+// One adapter, four providers, picked when an ad is asked for:
+//   playables  the YouTube Playables SDK (ytgame.ads), when the page runs inside Playables
+//   bridge     window.BSAds, supplied by a portal page or an app wrapper:
+//              {rewarded(id) -> Promise<boolean>, interstitial() -> Promise, noAds?: boolean, purchaseNoAds?() -> Promise<boolean>}
+//   test       a placeholder card instead of an ad, to try the flow: add ?ads=test to the address
+//   none       nothing is ever shown and every rewarded offer is hidden
+// Rewarded ads are only requested by a tap on a button that carries the AD tag. Interstitials run at a world change
+// and between runs, never in the first minute and never within two minutes of another ad. Remove ads (save.noAds)
+// turns interstitials off and gives the rewarded perks without an ad.
+const ADS_MODE = /*ADS*/'auto'/*ADS*/;
+const now = () => performance.now() / 1000;
 const ADS = {
-  interstitial() { try { const a = window.ytgame && window.ytgame.ads; if (a && a.requestInterstitialAd) return Promise.resolve(a.requestInterstitialAd()).catch(() => {}); } catch (e) {} return Promise.resolve(); },
+  busy: false, card: null, last: -1e9, t0: now(), asked: {rewarded: 0, interstitial: 0},
+  yt() { try { return typeof ytgame !== 'undefined' && ytgame && ytgame.IN_PLAYABLES_ENV ? ytgame : null; } catch (e) { return null; } },
+  bridge() { const b = window.BSAds; return b && typeof b === 'object' ? b : null; },
+  provider() { return this.yt() ? 'playables' : this.bridge() ? 'bridge' : (ADS_MODE === 'test' || /[?&]ads=test(&|$)/.test(location.search)) ? 'test' : 'none'; },
+  canReward() { return !!save.noAds || this.provider() !== 'none'; },
+  canInterstitial() { const t = now(); return !this.busy && !save.noAds && this.provider() !== 'none' && t - this.t0 >= 60 && t - this.last >= 120; },
+  begin() { this.busy = true; input.left = input.right = input.down = false; input.touch = null; if (ac) { try { ac.suspend(); } catch (e) {} } },
+  end() { this.busy = false; this.card = null; this.last = now(); if (ac && !paused && !document.hidden) { try { ac.resume(); } catch (e) {} } },
+  show(kind, id) {
+    const p = this.provider(); this.begin(); this.asked[kind]++; let job, timer;
+    try {
+      if (p === 'playables') job = kind === 'rewarded' ? this.yt().ads.requestRewardedAd(id) : this.yt().ads.requestInterstitialAd();
+      else if (p === 'bridge') job = kind === 'rewarded' ? this.bridge().rewarded(id) : this.bridge().interstitial();
+      else job = new Promise(res => { this.card = {kind, t: 0, dur: kind === 'rewarded' ? 1.6 : 1.2, res}; });
+    } catch (e) { job = false; }
+    const guard = new Promise(res => { timer = setTimeout(() => res(false), 120000); });   // never leave the game frozen behind an ad that does not come back
+    return Promise.race([Promise.resolve(job), guard]).catch(() => false).then(v => { clearTimeout(timer); this.end(); return v === true; });
+  },
+  // resolves true when the reward was earned
+  rewarded(id) { if (this.busy) return Promise.resolve(false); if (save.noAds) return Promise.resolve(true); if (this.provider() === 'none') return Promise.resolve(false); return this.show('rewarded', id); },
+  interstitial() { return this.canInterstitial() ? this.show('interstitial') : Promise.resolve(false); },
+  tick(dt) { const c = this.card; if (c) { c.t += dt; if (c.t >= c.dur) { this.card = null; c.res(true); } } },
 };
+function afterAd(fn) { if (!ADS.canInterstitial()) { fn(); return; } ADS.interstitial().then(fn); }
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const irnd = n => Math.floor(Math.random() * n);
@@ -46,25 +78,28 @@ const ease = t => 1 - (1 - t) * (1 - t);
 const DATA = /*DATA*/{"frames":{},"hero":{"muzzle":[98.8,-98.1],"height":243},"zombieH":219}/*DATA*/;
 const FR = DATA.frames;
 // the seven four-cell shapes: n = box size, c = cells at rotation 0, s = block sprite
+// Seven shapes of three, four and five blocks, on a board nine wide.
 const PIECES = [
-  {n: 4, c: [[0, 1], [1, 1], [2, 1], [3, 1]], s: 'blk_blue'},
-  {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_yellow'},
-  {n: 3, c: [[1, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},
-  {n: 3, c: [[1, 0], [2, 0], [0, 1], [1, 1]], s: 'blk_green'},
-  {n: 3, c: [[0, 0], [1, 0], [1, 1], [2, 1]], s: 'blk_red'},
-  {n: 3, c: [[0, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_pink'},
-  {n: 3, c: [[2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_orange'},
+  {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_blue'},                    // bar of three
+  {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_yellow'},          // square
+  {n: 3, c: [[1, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},          // tee
+  {n: 2, c: [[0, 0], [0, 1], [1, 1]], s: 'blk_green'},                   // corner of three
+  {n: 3, c: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], s: 'blk_red'},     // square with a tail
+  {n: 3, c: [[1, 0], [2, 0], [1, 1], [2, 1], [2, 2]], s: 'blk_pink'},    // the same, mirrored
+  {n: 5, c: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]], s: 'blk_orange'},  // bar of five
 ];
+function spawnAt(t) { const d = PIECES[t]; let top = 9; for (const c of d.c) top = Math.min(top, c[1]); return {x: Math.floor((COLS - d.n) / 2), y: -top}; }
 const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-2, 0], [2, 0], [-1, -1], [1, -1]];
 const SPECIAL = [null, {id: 'bomb', icon: 'ic_bomb', name: 'BOMB', col: '#ffcf40'}, {id: 'fire', icon: 'ic_fire', name: 'FIREBALL', col: '#ff9a3c'}, {id: 'frost', icon: 'ic_frost', name: 'FREEZE', col: '#8fd8ff'}];
-const ROW_AMMO = [0, 12, 26, 42, 60];
-const ROW_WORD = ['', '', 'DOUBLE!', 'TRIPLE!', 'QUAD!'];
+const ROW_AMMO = [0, 10, 21, 34, 49, 66];
+const ROW_WORD = ['', '', 'DOUBLE!', 'TRIPLE!', 'QUAD!', 'MEGA!'];
 const WALK8 = ['walk0', 'walk1', 'walk2', 'walk3', 'walk4', 'walk5', 'walk6', 'walk7'];
+// Health is about a third up on the ten-wide build: the new shapes clear rows more often, which brings more special ammo and supers.
 const ZTYPE = {
-  w: {fam: 'zw', hp: 30, sp: 13, dmg: 4, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 1},
-  r: {fam: 'zr', hp: 20, sp: 29, dmg: 3, h: 54, coins: 1, walk: ['run0', 'run1', 'run2'], fps: 10, cost: 1},
-  b: {fam: 'zb', hp: 120, sp: 8.5, dmg: 10, h: 84, coins: 3, walk: WALK8, fps: 7, cost: 3},
-  k: {fam: 'zk', hp: 380, sp: 6.5, dmg: 16, h: 122, coins: 15, walk: ['walk0', 'walk2', 'walk4', 'walk6'], fps: 4, cost: 0, boss: true},
+  w: {fam: 'zw', hp: 40, sp: 13, dmg: 4, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 1},
+  r: {fam: 'zr', hp: 27, sp: 29, dmg: 3, h: 54, coins: 1, walk: ['run0', 'run1', 'run2'], fps: 10, cost: 1},
+  b: {fam: 'zb', hp: 162, sp: 8.5, dmg: 10, h: 84, coins: 3, walk: WALK8, fps: 7, cost: 3},
+  k: {fam: 'zk', hp: 513, sp: 6.5, dmg: 16, h: 122, coins: 15, walk: ['walk0', 'walk2', 'walk4', 'walk6'], fps: 4, cost: 0, boss: true},
 };
 const UPG = [
   {id: 'dmg', name: 'Sharp Darts', desc: 'Darts hit 25% harder', icon: 'ic_dart', max: 9, apply(r) { r.dmg *= 1.25; }},
@@ -115,8 +150,8 @@ function layout() {
   H = Math.round(clamp(W * innerHeight / Math.max(1, innerWidth), 640, 900));
   LT = HUD_H; LB = LT + Math.round(clamp(H * 0.31, 205, 275));
   const avail = H - LB - 30;
-  if (!layoutLocked) { CELL = Math.min(29, Math.floor(avail / 13)); ROWS = clamp(Math.floor(avail / CELL), 13, 16); }
-  else CELL = Math.min(29, Math.floor(avail / ROWS));
+  if (!layoutLocked) { CELL = Math.min(CELL_MAX, Math.floor(avail / 13)); ROWS = clamp(Math.floor(avail / CELL), 13, 16); }
+  else CELL = Math.min(CELL_MAX, Math.floor(avail / ROWS));
   BX = 12; BY = LB + 16 + Math.max(0, Math.floor((avail - ROWS * CELL) / 2));
   PX = BX + COLS * CELL + 12; PW = W - 10 - PX;
 }
@@ -154,7 +189,7 @@ function startMusic() {
   } catch (e) {}
 }
 function audioInit() {
-  if (ac) { if (ac.state === 'suspended' && !paused) { try { ac.resume(); } catch (e) {} } return; }
+  if (ac) { if (ac.state === 'suspended' && !paused && !ADS.busy) { try { ac.resume(); } catch (e) {} } return; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     ac = new AC(); master = ac.createGain(); master.gain.value = muted ? 0 : 0.6; master.connect(ac.destination);
@@ -174,7 +209,7 @@ function play(n, vol, rate, gap) {
 }
 const sfx = {
   move() { play('tick', 0.22, 1.5, 0.03); }, rotate() { play('rotate', 0.5); }, lock() { play('drop', 0.55); }, hard() { play('grab', 0.8); play('drop', 0.4, 0.8); },
-  line(n) { play('line', 0.85, [1, 1.12, 1.26, 1.5][n - 1]); if (n >= 3) play('star', 0.6); },
+  line(n) { play('line', 0.85, [1, 1.12, 1.26, 1.5, 1.7][n - 1]); if (n >= 3) play('star', 0.6); },
   ammo() { play('pour', 0.45, rnd(0.95, 1.1), 0.09); }, special() { play('special', 0.5); }, jam() { play('jam', 0.9); play('deny', 0.6); },
   shoot() { play('shoot', 0.32, rnd(0.95, 1.12), 0.05); }, hit() { play(Math.random() < 0.5 ? 'hit' : 'hit2', 0.3, rnd(0.95, 1.15), 0.06); },
   die() { play('pop', 0.45, rnd(0.9, 1.12), 0.05); }, bomb() { play('blast', 0.8); play('boom', 0.5); }, fire() { play('shoot', 0.6, 0.55); play('crit', 0.35, 0.8); },
@@ -183,10 +218,13 @@ const sfx = {
 };
 
 // ---------- state
-let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0]};
+let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0], noAds: false};
 try { const s = JSON.parse(localStorage.getItem('blockshooter.v1') || 'null'); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) {}
 if (!Array.isArray(save.unl) || save.unl.length !== 4) save.unl = [1, 0, 0, 0]; save.unl[0] = 1; if (!(save.start >= 0 && save.start < 4 && save.unl[save.start])) save.start = 0;
 function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringify(save)); } catch (e) {} }
+// Remove ads: the owned state lives in save.noAds. A host page or app wrapper sets it through window.BSAds.noAds or BlockShooter.setNoAds().
+{ const b = ADS.bridge(); if (b && typeof b.noAds === 'boolean') save.noAds = b.noAds; }
+window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; } };
 
 let scr = 'menu', ph = 'play', time = 0, manual = false;
 let run = null, zombies = [], shots = [], parts = [], floats = [], flyers = [], coinsFx = [], booms = [], debris = [];
@@ -209,6 +247,7 @@ function startRun() {
     spawnList: [], spawnT: 0, gap: 3, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
+    revived: false, goldVisit: -1, goldQ: 0, rerolled: false, backPh: 'play', backT: 0,
   };
   setWorld(run.w0);
   for (let i = 0; i < 3; i++) run.queue.push(makeNext());
@@ -237,25 +276,26 @@ function wheelOnScreen() {
   return false;
 }
 function makeNext() {
-  if (!run.bag.length) run.bag = shuffle([0, 1, 2, 3, 4, 5, 6]);
+  if (!run.bag.length) run.bag = shuffle(PIECES.map((_, i) => i));
   run.count++;
+  const t = run.bag.pop(), nc = PIECES[t].c.length;
   let sp = null;
-  if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && Math.random() < 0.35) sp = {i: irnd(4), k: 9};   // a super-spin block, every so often
-  else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(4), k: run.spCycle.pop()}; }   // every third shape carries special ammo
-  return {t: run.bag.pop(), sp};
+  if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && Math.random() < 0.35) sp = {i: irnd(nc), k: 9};   // a super-spin block, every so often
+  else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(nc), k: run.spCycle.pop()}; }   // every third shape carries special ammo
+  return {t, sp};
 }
 function spawnPiece() {
   run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null;
-  const d = PIECES[nx.t];
-  const p = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp};
+  const at = spawnAt(nx.t);
+  const p = {t: nx.t, rot: 0, x: at.x, y: at.y, sp: nx.sp};
   run.piece = p; run.dropT = 0; run.lockT = 0; run.lockMoves = 0;
   if (!fits(p, 0, p.x, p.y)) jam();
 }
 function grounded() { const p = run.piece; return p && !fits(p, p.rot, p.x, p.y + 1); }
 function nudgeLock() { if (grounded() && run.lockMoves < 12) { run.lockT = 0; run.lockMoves++; } }
 // Turn rule: while the blaster has anything to fire (darts, special ammo, ammo still flying up to it, shots in the air), the board waits.
-function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.wheel || run.wheelQ > 0 || !!run.sup || run.supQ.length > 0; }
-function canAct() { return scr === 'play' && ph !== 'draft' && !paused && run.piece && !run.clearing && !volley(); }
+function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.wheel || run.wheelQ > 0 || run.goldQ > 0 || !!run.sup || run.supQ.length > 0; }
+function canAct() { return scr === 'play' && ph !== 'draft' && ph !== 'revive' && !paused && !ADS.busy && run.piece && !run.clearing && !volley(); }
 function tryMove(dx) {
   if (!canAct()) return false; const p = run.piece;
   if (!fits(p, p.rot, p.x + dx, p.y)) return false;
@@ -293,7 +333,7 @@ function finishClear() {
   const rows = run.clearing.rows, n = rows.length; run.clearing = null; run.lines += n;
   const tx = hero.x + 6, ty = hero.y + 26;
   let k = 0;
-  const total = ROW_AMMO[Math.min(4, n)] + run.clip * n;
+  const total = ROW_AMMO[Math.min(5, n)] + run.clip * n;
   for (const r of rows) {
     const y = BY + r * CELL + CELL / 2;
     for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp === 9) { run.wheelQ++; stars(BX + c * CELL + CELL / 2, y, 6, 240, 16); } else if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
@@ -301,7 +341,7 @@ function finishClear() {
   for (let i = 0; i < total; i++) { const r = rows[i % n]; flyers.push({k: 'dart', x0: BX + rnd(0.5, COLS - 0.5) * CELL, y0: BY + r * CELL + CELL / 2, x1: tx, y1: ty, t: -k * 0.022, dur: 0.42 + rnd(0, 0.12)}); k++; }
   const top = rows[0];
   floats.push({s: '+' + total, icon: 'ic_dart', x: BX + COLS * CELL / 2, y: BY + top * CELL + CELL / 2, t: 0, life: 0.9, col: '#ffffff', size: 24, rise: 26});
-  if (n >= 2) floats.push({s: ROW_WORD[Math.min(4, n)], x: BX + COLS * CELL / 2, y: BY + top * CELL - 16, t: 0, life: 0.9, col: '#ffcf40', size: 22, rise: 26});
+  if (n >= 2) floats.push({s: ROW_WORD[Math.min(5, n)], x: BX + COLS * CELL / 2, y: BY + top * CELL - 16, t: 0, life: 0.9, col: '#ffcf40', size: 22, rise: 26});
   // remove the rows
   for (const r of rows) { run.grid.splice(r, 1); run.grid.unshift(new Array(COLS).fill(null)); }
   // no new shape here: boardUpdate brings the next one down once the volley is spent
@@ -311,12 +351,12 @@ function jam() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell) debris.push({s: 'blk_grey', x: BX + c * CELL + CELL / 2, y: BY + r * CELL + CELL / 2, vx: rnd(-70, 70), vy: rnd(-260, -60), rot: 0, vr: rnd(-5, 5), t: -rnd(0, 0.12)}); }
   if (run.grid.some(r => r.some(c => c && c.sp === 9))) run.wheelMark = run.spawned;   // a wheel block lost in the jam counts as used
   run.jams = (run.jams || 0) + 1; run.grid = emptyGrid(); run.holdT = 0.9; run.dropT = 0; run.lockT = 0;
-  if (run.piece) { const d = PIECES[run.piece.t]; run.piece.x = Math.floor((COLS - d.n) / 2); run.piece.y = d.n === 4 ? -1 : 0; run.piece.rot = 0; }
+  if (run.piece) { const at = spawnAt(run.piece.t); run.piece.x = at.x; run.piece.y = at.y; run.piece.rot = 0; }
   else spawnPieceQuiet();
   sfx.jam(); setBanner('JAMMED!', '#ff7a59', 1.1); if (!CALM) shake = 8;
   hurtHero(20);
 }
-function spawnPieceQuiet() { run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null; const d = PIECES[nx.t]; run.piece = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp}; }
+function spawnPieceQuiet() { run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null; const at = spawnAt(nx.t); run.piece = {t: nx.t, rot: 0, x: at.x, y: at.y, sp: nx.sp}; }
 function boardUpdate(dt) {
   if (run.clearing) { run.clearing.t += dt; if (run.clearing.t >= CLEAR_T) finishClear(); return; }
   if (volley()) { run.waited = true; return; }
@@ -352,7 +392,7 @@ function startWave() {
   run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = n === 1 ? 3.5 : 1.8;
   run.gap = Math.max(1.1, 3.6 - n * 0.14);
   ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
-  if (moved) setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); else setBanner('WAVE ' + n, '#ffffff', 1.5);
+  if (moved) { setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); ADS.interstitial(); } else setBanner('WAVE ' + n, '#ffffff', 1.5);
 }
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
@@ -361,12 +401,13 @@ function spawnZombie(k) {
     at: rnd(0, 1), state: 'walk', atkT: 0, swing: 0, bit: false, flash: 0, frozen: 0, burn: 0, burnAcc: 0, kb: 0, dead: false, dt: 0, fl: null});
 }
 function waveClear() {
+  if (run.hp <= 0) return;
   ph = 'clear'; run.phT = 0; run.ha = {k: 'cheer', t: 0}; sfx.clear(); setBanner('WAVE CLEARED!', '#ffcf40', 1.3);
   if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 12); bump.hp = 1; }
 }
 function openDraft() {
   const pool = shuffle(UPG.filter(u => (run.upg[u.id] || 0) < u.max && !(u.id === 'heal' && run.hp > run.maxHp * 0.85) ));
-  run.cards = pool.slice(0, 3); ph = 'draft'; run.phT = 0; sfx.card();
+  run.cards = pool.slice(0, 3); ph = 'draft'; run.phT = 0; run.rerolled = false; sfx.card();
   input.left = input.right = input.down = false; input.touch = null;
 }
 function pickCard(i) {
@@ -374,6 +415,16 @@ function pickCard(i) {
   run.upg[u.id] = (run.upg[u.id] || 0) + 1; u.apply(run);
   if (u.id === 'heal') sfx.heal(); else sfx.pick();
   run.holdT = 0.5; startWave();
+}
+// rewarded: swap the three cards for three others, once per pick
+function rerollCards() {
+  const cur = run.cards.map(c => c.id), ok = u => (run.upg[u.id] || 0) < u.max && !(u.id === 'heal' && run.hp > run.maxHp * 0.85);
+  const fresh = shuffle(UPG.filter(u => ok(u) && cur.indexOf(u.id) < 0)), old = shuffle(UPG.filter(u => ok(u) && cur.indexOf(u.id) >= 0));
+  run.cards = fresh.concat(old).slice(0, 3); run.rerolled = true; run.phT = 0.12; sfx.card();
+}
+function askReroll() {
+  if (scr !== 'play' || ph !== 'draft' || run.rerolled || run.phT < 0.35 || paused || !ADS.canReward()) return;
+  ADS.rewarded('new-cards').then(ok => { if (ok && scr === 'play' && ph === 'draft' && !run.rerolled) rerollCards(); });
 }
 
 // ---------- effects
@@ -417,13 +468,28 @@ function hurtHero(d) {
   if (scr !== 'play' || run.hp <= 0) return;
   run.hp = Math.max(0, run.hp - d); run.hurtT = 0.3; bump.hp = 1; if (!CALM) shake = Math.max(shake, 5);
   floats.push({s: '-' + d, icon: 'ic_heart', x: hero.x + 4, y: hero.y - 84, t: 0, life: 0.7, col: '#ff8a8a', size: 16, rise: 16});
-  if (run.hp <= 0) endRun();
+  if (run.hp <= 0) { if (!run.revived && ADS.canReward()) openRevive(); else endRun(); }
+}
+// rewarded: one revive per run, offered when the shooter runs out of health; it lapses by itself after a few seconds
+const REVIVE_T = 7;
+function openRevive() {
+  run.backPh = ph; run.backT = run.phT; ph = 'revive'; run.phT = 0; run.ha = {k: 'die', t: 0}; play('deny', 0.6, 0.8);
+  for (const z of zombies) { z.swing = 0; z.flash = 0; }
+  input.left = input.right = input.down = false; input.touch = null;
+}
+function askRevive() {
+  if (scr !== 'play' || ph !== 'revive' || run.phT < 0.5 || paused) return;
+  ADS.rewarded('revive').then(ok => { if (scr !== 'play' || ph !== 'revive') return; if (ok) doRevive(); else endRun(); });
+}
+function doRevive() {
+  run.revived = true; run.hp = Math.ceil(run.maxHp * 0.5); bump.hp = 1; ph = run.backPh; run.phT = run.backT; run.ha = {k: 'idle', t: 0}; run.hurtT = 0; run.shieldT = Math.max(run.shieldT, 3);
+  for (const z of zombies) if (!z.dead) { z.x = Math.min(W + 20, z.x + 140); z.frozen = Math.max(z.frozen, 2.5); z.swing = 0; z.state = 'walk'; }
+  sfx.heal(); setBanner('BACK IN THE FIGHT!', '#5ad16e', 1.4); stars(hero.x, hero.y - 40, 10, 240, 16);
 }
 function endRun() {
-  scr = 'over'; run.overT = 0; run.ha = {k: 'die', t: 0}; sfx.lose(); for (const z of zombies) { z.frozen = 0; z.burn = 0; z.swing = 0; z.flash = 0; }
+  scr = 'over'; ph = 'play'; run.overT = 0; if (run.ha.k !== 'die') run.ha = {k: 'die', t: 0}; sfx.lose(); for (const z of zombies) { z.frozen = 0; z.burn = 0; z.swing = 0; z.flash = 0; }
   if (run.wave > save.best) { save.best = run.wave; run.newBest = true; } persist();
   input.left = input.right = input.down = false; input.touch = null;
-  ADS.interstitial();
 }
 function damage(z, d, col) {
   if (z.dead) return;
@@ -541,13 +607,22 @@ function superUpdate(dt) {
 }
 // the super-spin wheel: spins by itself; equal wedges, weighted pick
 function startWheel() {
-  run.wheelQ--; run.wheelMark = run.spawned;
-  const set = shuffle(COMMON.concat(WORLDS[wi].supers)), wts = set.map(k => RANK_W[SUPER[k].rank]), tot = wts.reduce((a, b) => a + b, 0);
+  const gold = run.wheelQ <= 0;   // a golden spin: only the rank 4 and 5 supers, each one twice
+  if (gold) run.goldQ = 0; else { run.wheelQ--; run.wheelMark = run.spawned; }
+  const all = COMMON.concat(WORLDS[wi].supers), top = shuffle(all.filter(k => SUPER[k].rank >= 4));
+  const set = gold ? top.concat(top) : shuffle(all), wts = set.map(k => RANK_W[SUPER[k].rank]), tot = wts.reduce((a, b) => a + b, 0);
   const arcs = set.map((_, i) => [i * TAU / set.length, (i + 1) * TAU / set.length]);
   let r = Math.random() * tot, idx = 0; while (idx < set.length - 1 && r >= wts[idx]) { r -= wts[idx]; idx++; }
   const a0 = rnd(0, TAU), land = arcs[idx][0] + (arcs[idx][1] - arcs[idx][0]) * rnd(0.2, 0.8);
   let a1 = -PI / 2 - land; while (a1 < a0 + TAU * 3) a1 += TAU;   // the landing point of the winning wedge stops under the pointer
-  run.wheel = {t: 0, set, arcs, idx, a0, a1, last: 0, landed: false}; sfx.card();
+  run.wheel = {t: 0, set, arcs, idx, a0, a1, last: 0, landed: false, gold}; sfx.card();
+}
+// rewarded: once per world, a spin on a wheel that only holds the rank 4 and 5 supers
+const visit = () => Math.floor((run.wave - 1) / WAVES_PER_WORLD);
+function goldReady() { return scr === 'play' && ph === 'play' && run.hp > 0 && run.goldVisit !== visit() && !run.goldQ && !run.wheel && run.wheelQ === 0 && ADS.canReward(); }
+function askGold() {
+  if (!goldReady() || paused) return; const v = visit();
+  ADS.rewarded('golden-spin').then(ok => { if (ok && scr === 'play' && run.hp > 0 && run.goldVisit !== v) { run.goldVisit = v; run.goldQ = 1; } });
 }
 function wheelAngle() { const w = run.wheel, u = clamp(w.t / WHEEL_SPIN, 0, 1); return w.a0 + (w.a1 - w.a0) * (1 - Math.pow(1 - u, 3)); }
 function wheelUpdate(dt) {
@@ -646,8 +721,9 @@ function update(dt) {
   if (scr !== 'play') return;
   run.t += dt;
   if (ph === 'draft') { run.phT += dt; run.ha.t += dt; return; }
+  if (ph === 'revive') { run.phT += dt; run.ha.t += dt; if (run.phT >= REVIVE_T) endRun(); return; }
   if (run.wheel) { wheelUpdate(dt); return; }
-  if (run.wheelQ > 0 && !run.clearing) { startWheel(); return; }
+  if ((run.wheelQ > 0 || run.goldQ > 0) && !run.clearing) { startWheel(); return; }
   if (ph === 'clear') { run.phT += dt; boardUpdate(dt); battleUpdate(dt); if (run.phT > 1.5) openDraft(); return; }
   boardUpdate(dt); if (scr !== 'play') return;
   battleUpdate(dt);
@@ -929,7 +1005,7 @@ function drawWheel() {
   const w = run.wheel, n = w.set.length, rot = wheelAngle();
   ctx.fillStyle = 'rgba(43,43,56,.78)'; ctx.fillRect(0, LB + 1.5, W, H - LB);
   const R = Math.min(118, (H - LB) * 0.31), cx = W / 2, cy = LB + (H - LB) * 0.5 - 2;
-  otxt('SUPER SPIN!', cx, cy - R - 40, 28, '#ffcf40', OUT, 7);
+  otxt(w.gold ? 'GOLDEN SPIN!' : 'SUPER SPIN!', cx, cy - R - 40, 28, '#ffcf40', OUT, 7);
   ctx.fillStyle = OUT; ell(cx, cy, R + 7, R + 7); ctx.fill();
   for (let i = 0; i < n; i++) { ctx.fillStyle = RANK_COL[SUPER[w.set[i]].rank]; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, rot + w.arcs[i][0], rot + w.arcs[i][1]); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke(); }
   if (w.landed) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 3, rot + w.arcs[w.idx][0], rot + w.arcs[w.idx][1]); ctx.closePath(); ctx.stroke(); }
@@ -1025,6 +1101,62 @@ function drawSide() {
     for (let i = 0; i < show; i++) sprH(SPECIAL[run.specials[i]].icon, x + w / 2 + (i - (show - 1) / 2) * 21, sy + 27, 19 * (i === show - 1 ? 1 + bump.sp * 0.3 : 1));
     if (n > 3) otxt('+' + (n - 3), x + w - 9, sy + 37, 11, '#ffffff', OUT, 3);
   }
+  drawGold();
+}
+// the small label on every rewarded button: an ad will play, or FREE once ads are removed
+function adTag(cx, cy) {
+  const free = !!save.noAds, w = free ? 46 : 40;
+  ctx.fillStyle = free ? '#3fae58' : OUT; rr(cx - w / 2, cy - 10, w, 20, 7); ctx.fill();
+  if (free) { dtxt('FREE', cx, cy + 1, 12, '#ffffff'); return; }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx - 13, cy - 5.5); ctx.lineTo(cx - 4, cy); ctx.lineTo(cx - 13, cy + 5.5); ctx.closePath(); ctx.fill();
+  dtxt('AD', cx + 6, cy + 1, 12, '#ffffff');
+}
+const R_GOLD = () => [PX, BY + ROWS * CELL + 5 - 50, PW, 50];
+function drawGold() {
+  if (!goldReady()) return;
+  const r = R_GOLD(), cx = r[0] + r[2] / 2;
+  ctx.fillStyle = 'rgba(53,53,65,.3)'; rr(r[0], r[1] + 4, r[2], r[3] - 3, 12); ctx.fill();
+  ctx.fillStyle = '#ffcf40'; rr(r[0], r[1], r[2], r[3] - 3, 12); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  dtxt('GOLD SPIN', cx, r[1] + 14, 13, OUT);
+  drawWheelIcon(cx - 25, r[1] + 33, 8, CALM ? 0 : time * 2); adTag(cx + 10, r[1] + 33);
+}
+const R_REVIVE = () => [W / 2 - 120, LB + 142, 240, 68], R_NOREVIVE = () => [W / 2 - 74, LB + 230, 148, 38];
+function drawRevive() {
+  drawCabinet();
+  otxt('KEEP GOING?', W / 2, LB + 54, 38, '#ffffff', OUT, 8);
+  txt('Get back up with half your health', W / 2, LB + 94, 14.5, '#dfe2ff');
+  const bw = 200, f = clamp(1 - run.phT / REVIVE_T, 0, 1);
+  ctx.fillStyle = OUT; rr(W / 2 - bw / 2 - 2, LB + 112, bw + 4, 12, 6); ctx.fill();
+  if (f > 0.03) { ctx.fillStyle = '#ffcf40'; rr(W / 2 - bw / 2, LB + 114, bw * f, 8, 4); ctx.fill(); }
+  const r = R_REVIVE(); button(r, '', '#5ad16e', 28);
+  spr('ic_heart', r[0] + 36, r[1] + 32, 30); otxt('REVIVE', r[0] + 110, r[1] + 33, 28, '#ffffff', OUT, 4.5); adTag(r[0] + r[2] - 40, r[1] + 32);
+  const m = R_NOREVIVE(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('NO THANKS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT);
+}
+// Remove ads button on the menu. A purchase is only offered where a host page or app wrapper provides one
+// (window.BSAds.purchaseNoAds); in test mode the button just flips the switch.
+const R_NOADS = [124, 11, 152, 28];
+function noAdsOffer() { const b = ADS.bridge(); return b && typeof b.purchaseNoAds === 'function' ? 'buy' : ADS.provider() === 'test' ? 'test' : ''; }
+function drawNoAds() {
+  if (!noAdsOffer() && !save.noAds) return;
+  pill(R_NOADS[0], R_NOADS[1], R_NOADS[2], R_NOADS[3], save.noAds ? '#bff0c8' : CREAM);
+  dtxt(save.noAds ? 'ADS REMOVED' : 'REMOVE ADS', R_NOADS[0] + R_NOADS[2] / 2, R_NOADS[1] + 14.5, 14, OUT);
+}
+function tapNoAds() {
+  const o = noAdsOffer(); if (!o) return;
+  if (o === 'test') { save.noAds = !save.noAds; persist(); sfx.ui(); return; }
+  if (save.noAds) return;
+  try { Promise.resolve(ADS.bridge().purchaseNoAds()).then(ok => { if (ok === true) { save.noAds = true; persist(); sfx.pick(); } }, () => {}); } catch (e) {}
+}
+// while an ad is up the game waits behind a dark sheet; in test mode a placeholder card stands in for the ad
+function drawAdOverlay() {
+  if (!ADS.busy) return;
+  ctx.fillStyle = 'rgba(30,30,40,.9)'; ctx.fillRect(0, 0, W, H);
+  const c = ADS.card; if (!c) return;
+  panel(50, H / 2 - 78, W - 100, 150, 18, '#ffffff');
+  dtxt('TEST AD', W / 2, H / 2 - 38, 30, OUT);
+  txt(c.kind === 'rewarded' ? 'a rewarded ad would play here' : 'an ad would play here', W / 2, H / 2 - 4, 14, '#6b6b82');
+  const bw = W - 170, f = clamp(c.t / c.dur, 0, 1);
+  ctx.fillStyle = '#d9dcef'; rr(85, H / 2 + 26, bw, 12, 6); ctx.fill(); ctx.fillStyle = '#5ad16e'; rr(85, H / 2 + 26, Math.max(12, bw * f), 12, 6); ctx.fill();
 }
 function drawHint() {
   if (save.tut || run.placed > 0 || run.t < 0.4 || run.wheel) return;
@@ -1073,6 +1205,7 @@ function drawHUD() {
   ctx.strokeStyle = OUT; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
   if (muted) { ctx.beginPath(); ctx.moveTo(mx + 22, my + 12.5); ctx.lineTo(mx + 27, my + 19.5); ctx.moveTo(mx + 27, my + 12.5); ctx.lineTo(mx + 22, my + 19.5); ctx.stroke(); }
   else { ctx.beginPath(); ctx.arc(mx + 19, my + 16, 5.5, -0.9, 0.9); ctx.stroke(); }
+  if (scr === 'menu') drawNoAds();
   if (!run || scr === 'menu') return;
   // wave and its progress
   pill(48, 11, 132, 28, CREAM);
@@ -1086,7 +1219,8 @@ function drawHUD() {
   // best wave
   pill(280, 11, 72, 28, CREAM); spr('ic_star', 296, 25, 19); dtxt(String(Math.max(save.best, run.wave)), 342, 25.5, 15, OUT, 'right');
 }
-function cardRect(i) { const top = LB + 62, gap = 10, ch = Math.min(96, (H - top - 22 - gap * 2) / 3); return [14, top + i * (ch + gap), W - 28, ch]; }
+function cardRect(i) { const top = LB + 62, gap = 10, ch = Math.min(96, (H - top - 22 - gap * 2 - (ADS.canReward() ? 50 : 0)) / 3); return [14, top + i * (ch + gap), W - 28, ch]; }
+const R_REROLL = () => { const r = cardRect(2); return [W / 2 - 96, r[1] + r[3] + 12, 192, 40]; };
 function drawDraft() {
   drawCabinet();
   dtxt('PICK AN UPGRADE', W / 2, LB + 34, 24, '#ffffff');
@@ -1104,6 +1238,7 @@ function drawDraft() {
     if (lv > 0 && c.max < 50) { pill(r[0] + r[2] - 50, r[1] + 9, 40, 18, CREAM); dtxt('LV ' + (lv + 1), r[0] + r[2] - 30, r[1] + 18.5, 11, OUT); }
     ctx.restore();
   });
+  if (ADS.canReward() && !run.rerolled) { const r = R_REROLL(), my = r[1] + (r[3] - 4) / 2; pill(r[0], r[1], r[2], r[3] - 4, CREAM); dtxt('NEW CARDS', r[0] + 76, my + 1, 16, OUT); adTag(r[0] + r[2] - 36, my); }
 }
 const R_PLAY = () => [W / 2 - 110, LB + clamp((H - LB) * 0.52, 232, 250), 220, 62];   // never over the how-to rows on short screens
 function drawMenu() {
@@ -1113,7 +1248,7 @@ function drawMenu() {
   otxt('SHOOTER', W / 2, cy + 100, 58, '#ffffff', OUT, 11);
   // how it works, in pictures
   const y = cy + 152;
-  for (let i = 0; i < 4; i++) spr('blk_blue', 86 + i * 19, y, 20);
+  ['blk_blue', 'blk_yellow', 'blk_red', 'blk_green', 'blk_purple'].forEach((b, i) => spr(b, 76 + i * 18, y, 19));
   dtxt('→', 176, y, 20, '#ffffff'); spr('ic_dart', 200, y, 11, {rot: 0.5}); spr('ic_dart', 214, y, 11, {rot: 0.5}); spr('ic_dart', 228, y, 11, {rot: 0.5});
   txt('rows load darts', 246, y + 1, 13, '#dfe2ff', 'left');
   const y2 = y + 34;
@@ -1162,32 +1297,39 @@ function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
   if (!ready) { drawLoading(); return; }
-  if (scr === 'menu') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); drawMenu(); drawHUD(); return; }
+  if (scr === 'menu') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); drawMenu(); drawHUD(); drawAdOverlay(); return; }
   drawLane();
   if (scr === 'over' && run.overT > 0.7) drawResult();
+  else if (ph === 'revive') drawRevive();
   else if (ph === 'draft') drawDraft();
   else { drawCabinet(); drawBoard(); drawSide(); drawHint(); }
   drawHUD(); drawFx();
   if (run.wheel && scr === 'play') drawWheel();
   if (paused) { ctx.fillStyle = 'rgba(53,53,65,.72)'; ctx.fillRect(0, 0, W, H); otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff'); }
+  drawAdOverlay();
 }
 
 // ---------- input
 function setPaused(v) { paused = v; if (ac) { try { v ? ac.suspend() : ac.resume(); } catch (e) {} } }
-function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.6; }
+function setMuted(v) { muted = !!v; if (master) master.gain.value = muted ? 0 : 0.6; }
+function toggleMute() { setMuted(!muted); }
 function onDown(p, id) {
+  if (ADS.busy) return;
   if (hit(p, R_MUTE)) { toggleMute(); return; }
   if (!ready) return;
   if (scr === 'menu') {
+    if (hit(p, R_NOADS)) { tapNoAds(); return; }
     if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
     for (let i = 0; i < WORLDS.length; i++) if (save.unl[i] && hit(p, worldRect(i))) { save.start = i; setWorld(i); persist(); sfx.ui(); }
     return;
   }
   if (paused) { setPaused(false); return; }
   if (scr === 'play' && hit(p, R_PAUSE)) { setPaused(true); return; }
-  if (scr === 'over') { if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); startRun(); } else if (run.overT > 0.9 && hit(p, R_MENU())) { sfx.ui(); scr = 'menu'; } return; }
-  if (ph === 'draft') { for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
+  if (scr === 'over') { if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); afterAd(startRun); } else if (run.overT > 0.9 && hit(p, R_MENU())) { sfx.ui(); afterAd(() => { scr = 'menu'; }); } return; }
+  if (ph === 'revive') { if (hit(p, R_REVIVE())) askRevive(); else if (run.phT > 0.5 && hit(p, R_NOREVIVE())) endRun(); return; }
+  if (ph === 'draft') { if (ADS.canReward() && !run.rerolled && hit(p, R_REROLL())) { askReroll(); return; } for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
   if (p.y < LB) return;
+  if (goldReady() && hit(p, R_GOLD())) { askGold(); return; }
   input.touch = {id, x0: p.x, y0: p.y, ax: 0, ay: 0, lx: p.x, ly: p.y, moved: false, t0: performance.now(), hist: [[performance.now(), p.x, p.y]]};
 }
 function onMove(p, id) {
@@ -1217,20 +1359,24 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => {
   const k = e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].indexOf(k) >= 0) e.preventDefault();
+  if (ADS.busy) return;
   input.keys = true;
   if (k === 'ArrowLeft' || k === 'a') input.left = true; else if (k === 'ArrowRight' || k === 'd') input.right = true; else if (k === 'ArrowDown' || k === 's') input.down = true;
   if (e.repeat) return;
   audioInit();
   // the first step happens on the key press itself, so a very short tap still moves; the update loop handles the held repeat
   if (k === 'ArrowLeft' || k === 'a' || k === 'ArrowRight' || k === 'd') { const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0); if (dir) tryMove(dir); input.dasDir = dir; input.dasT = 0; }
+  if (ready && scr === 'play' && ph === 'revive' && !paused) { if (k === 'Enter') askRevive(); else if ((k === 'Escape' || k === 'n') && run.phT > 0.5) endRun(); return; }
   if (k === ' ' || k === 'Enter') {
     if (!ready) return;
-    if (paused) setPaused(false); else if (scr === 'menu') startRun(); else if (scr === 'over') { if (run.overT > 0.9) startRun(); } else if (ph !== 'draft' && k === ' ') hardDrop();
+    if (paused) setPaused(false); else if (scr === 'menu') startRun(); else if (scr === 'over') { if (run.overT > 0.9) afterAd(startRun); } else if (ph !== 'draft' && k === ' ') hardDrop();
   } else if (k === 'ArrowUp' || k === 'x' || k === 'w') tryRotate(1);
   else if (k === 'z') tryRotate(-1);
   else if (scr === 'play' && ph === 'draft' && (k === '1' || k === '2' || k === '3')) pickCard(+k - 1);
   else if (k === 'p' || k === 'Escape') { if (scr === 'play') setPaused(!paused); }
   else if (k === 'm') toggleMute();
+  else if (k === 'g') askGold();
+  else if (k === 'r') askReroll();
 });
 addEventListener('keyup', e => { const k = e.key; if (k === 'ArrowLeft' || k === 'a') input.left = false; else if (k === 'ArrowRight' || k === 'd') input.right = false; else if (k === 'ArrowDown' || k === 's') input.down = false; });
 document.addEventListener('visibilitychange', () => {
@@ -1242,18 +1388,28 @@ document.addEventListener('visibilitychange', () => {
 let last = 0;
 function frame(ts) {
   const dt = last ? Math.min(0.034, Math.max(0, (ts - last) / 1000)) : 0; last = ts;
-  if (!paused && ready && !manual) update(dt);
+  if (!manual) ADS.tick(dt);
+  if (!paused && !ADS.busy && ready && !manual) update(dt);
   draw();
+  const yt = ADS.yt(); if (yt) { try { if (!ytFirst) { ytFirst = true; yt.game.firstFrameReady(); } if (ready && !ytReady) { ytReady = true; yt.game.gameReady(); } } catch (e) {} }
   requestAnimationFrame(frame);
 }
+// Inside YouTube Playables only (its SDK script is loaded before this one): follow the host's pause and sound switches.
+let ytFirst = false, ytReady = false;
+function playablesBoot() {
+  const yt = ADS.yt(); if (!yt) return;
+  try { yt.system.onPause(() => { if (scr === 'play') paused = true; if (ac) { try { ac.suspend(); } catch (e) {} } persist(); }); yt.system.onResume(() => { if (ac && !paused && !ADS.busy) { try { ac.resume(); } catch (e) {} } }); } catch (e) {}
+  try { setMuted(!yt.system.isAudioEnabled()); yt.system.onAudioEnabledChange(on => setMuted(!on)); } catch (e) {}
+}
+playablesBoot();
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = { startWheel, COMMON, RANK_W,
+window.__bs = { startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
-  set manual(v) { manual = v; }, step(dt) { update(dt); }, draw,
+  set manual(v) { manual = v; }, step(dt) { if (!ADS.busy) update(dt); }, draw,
   get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU,
   COLS, PIECES, UPG, input, startRun, pickCard, tryMove, tryRotate, softStep, hardDrop, fits, cellsOf, cardRect, onDown, onMove, onUp, hurtHero, spawnZombie, R_PLAY, R_AGAIN,
 };
