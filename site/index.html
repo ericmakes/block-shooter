@@ -578,7 +578,7 @@ function freeDarts(darts) {
 // 2,000 without it: the darts come at once and the zombies at the end of the wave, so paper value alone falls short.
 // Fractions carry over (run.owe), so many small bonuses cost what one big one does. A streak looks and sounds better and
 // leaves a run as hard as it was.
-const STREAK_GRACE = 2, STREAK_CAP = 0.5;
+const STREAK_GRACE = 2, STREAK_CAP = 0.25, STREAK_PIPS = 3;      // +10%, +20%, then +25% from the fourth clear in a row
 let STREAK_STEP = 0.1, STREAK_TAX = 1.6, PERFECT_DARTS = 20;
 function streakCharge(darts) {
   if (ph === 'play' && run.waveTotal > 0 && run.hp > 0) {
@@ -1276,11 +1276,11 @@ function drawBoard() {
   const bw = COLS * CELL, bh = ROWS * CELL;
   well(BX - 5, BY - 5, bw + 10, bh + 10, 9);
   if (scr === 'play' && run.streak > 0) {      // streak meter, on the rim above the board
-    const lit = Math.min(5, run.streak - 1), x0 = BX + 1, y0 = BY - 15.5;
+    const lit = Math.min(STREAK_PIPS, run.streak - 1), x0 = BX + 1, y0 = BY - 15.5;
     ctx.save(); if (run.miss > 0) ctx.globalAlpha = 0.55;
     dtxt('STREAK', x0, y0 + 4.5, 10, '#dfe2ff', 'left');
-    for (let i = 0; i < 5; i++) { ctx.fillStyle = i < lit ? '#9be7ff' : 'rgba(255,255,255,.2)'; rr(x0 + 44 + i * 12, y0, 9.5, 8, 3); ctx.fill(); }
-    if (run.streak >= 2) dtxt('x' + run.streak, x0 + 44 + 5 * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
+    for (let i = 0; i < STREAK_PIPS; i++) { ctx.fillStyle = i < lit ? '#9be7ff' : 'rgba(255,255,255,.2)'; rr(x0 + 44 + i * 12, y0, 9.5, 8, 3); ctx.fill(); }
+    if (run.streak >= 2) dtxt('x' + run.streak, x0 + 44 + STREAK_PIPS * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
     ctx.restore();
   }
   ctx.fillStyle = GRID; for (let r = 1; r < ROWS; r++) ctx.fillRect(BX + 2, BY + r * CELL - 0.5, bw - 4, 1); for (let c = 1; c < COLS; c++) ctx.fillRect(BX + c * CELL - 0.5, BY + 2, 1, bh - 4);

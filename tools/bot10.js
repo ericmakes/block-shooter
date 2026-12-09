@@ -16,10 +16,11 @@ const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   for (let i = 0; i < W; i++) { const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await page.addInitScript(SEED); await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.evaluate(BOT); pages.push(page); }
   for (const c of CFG) {
     const jobs = []; let left = RUNS;
-    const one = async (page) => { const out = []; while (left-- > 0) out.push(await page.evaluate(([c, maxT]) => { const bs = window.__bs; bs.STREAK_STEP = c.step; bs.STREAK_TAX = c.tax; bs.PERFECT_DARTS = c.perfect; bs.HELP_ON = !!c.help; bs.save.best = c.best || 0; const r = window.botRun(2.4, 0.06, maxT); r.streak = bs.run.streakBest; r.total = bs.run.kills; return { wave: r.wave, t: r.t, over: r.over, kills: r.kills, lines: r.lines, placed: r.placed, jams: r.jams, streak: r.streak }; }, [c, MAXT])); return out; };
+    const one = async (page) => { const out = []; while (left-- > 0) out.push(await page.evaluate(([c, maxT]) => { const bs = window.__bs; bs.STREAK_STEP = c.step; bs.STREAK_TAX = c.tax; bs.PERFECT_DARTS = c.perfect; bs.HELP_ON = !!c.help; bs.save.best = c.best || 0; bs.save.shop = c.shop || {}; const r = window.botRun(2.4, 0.06, maxT); r.streak = bs.run.streakBest; r.total = bs.run.kills; return { wave: r.wave, t: r.t, over: r.over, kills: r.kills, lines: r.lines, placed: r.placed, jams: r.jams, streak: r.streak }; }, [c, MAXT])); return out; };
     for (const p of pages) jobs.push(one(p));
     const rs = [].concat(...await Promise.all(jobs)), w = rs.map(r => r.wave);
     console.log(`${c.name.padEnd(26)} n=${rs.length} wave median ${med(w)} mean ${mean(w).toFixed(2)} | died ${Math.round(100 * rs.filter(r => r.over).length / rs.length)}% | t ${Math.round(mean(rs.map(r => r.t)))}s kills ${Math.round(mean(rs.map(r => r.kills)))} lines ${Math.round(mean(rs.map(r => r.lines)))} jams ${mean(rs.map(r => r.jams)).toFixed(2)} best streak ${mean(rs.map(r => r.streak)).toFixed(1)}`);
+    if (c.dist) { const q = p => w.slice().sort((x, y) => x - y)[Math.min(w.length - 1, Math.floor(p * w.length))]; console.log('   wave reached, percentiles 10/25/50/75/90: ' + [0.1, 0.25, 0.5, 0.75, 0.9].map(q).join(' / ') + ' | share of runs clearing wave ' + [5, 8, 10, 12, 15, 16, 20, 24].map(n => n + ': ' + Math.round(100 * w.filter(x => x > n).length / w.length) + '%').join(', ')); }
   }
   await browser.close(); srv.close();
 })();

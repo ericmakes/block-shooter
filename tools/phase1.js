@@ -99,9 +99,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   a = await page.evaluate(() => { const T = window.T; T.calm(); T.miss(); T.miss(); const m3 = T.miss(); const c = T.clear(true); return { m3, c }; });
   check('streak: the third such shape resets it', a.m3.streak === 0 && a.c.streak === 1 && a.c.darts === '+10', a);
   a = await page.evaluate(() => { const T = window.T, bs = window.__bs; T.calm(); bs.run.streak = 9; bs.run.owe = 0; return T.clear(true); });
-  want = walker.tax * 5 * walker.dmg / walker.hp;
-  check('streak: bonus stops at 50%', a.streak === 10 && a.darts === '+15', a);
-  check('streak: five extra darts bring their worth in zombies', Math.abs((a.added + a.owe) - want) < 1e-6 && a.added === Math.floor(want), { added: a.added, owe: a.owe, want });
+  want = walker.tax * 3 * walker.dmg / walker.hp;
+  check('streak: bonus stops at 25%', a.streak === 10 && a.darts === '+13', a);
+  check('streak: three extra darts bring their worth in zombies', Math.abs((a.added + a.owe) - want) < 1e-6 && a.added === Math.floor(want), { added: a.added, owe: a.owe, want });
   a = await page.evaluate(() => { const T = window.T, bs = window.__bs; T.calm(); bs.run.streak = 0; bs.run.miss = 0; bs.run.owe = 0; return T.clear(false); });
   want = walker.tax * 20 * walker.dmg / walker.hp;
   check('PERFECT: an emptied board pays 20 darts with a banner', a.darts === '+30' && a.banner === 'PERFECT!', a);
