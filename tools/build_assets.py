@@ -157,6 +157,19 @@ for i in range(9):
     c = Image.new('RGBA', (200, 200), (0, 0, 0, 0)); c.paste(im, ((200 - im.width) // 2, (200 - im.height) // 2), im)
     add('boom%d' % i, scaled(c, 0.8)); rec('boom%d' % i, src, 'Explosion Pack')
 
+# ---------- super-power sprites
+def find(pack, name):
+    hits = [os.path.join(dp, f) for dp, _, fs in os.walk(os.path.join(P2, pack)) for f in fs if f == name + '.png']
+    hits.sort(key=lambda q: (0 if any(k in q for k in ('Retina', 'Double', 'X2')) else 1, len(q)))
+    return hits[0]
+src = find('Space Shooter Extension', 'spaceMissiles_001'); im = load(src).transpose(Image.ROTATE_270); im = scaled(im.crop(im.getbbox()), 2.0)
+im, _ = outline(im, 5); add('sp_missile', im); rec('sp_missile', src, 'Space Shooter Extension', 'turned to point right, enlarged, sticker outline added')
+src = find('Space Shooter Extension', 'spaceMeteors_001'); im = load(src); im = scaled(im.crop(im.getbbox()), 110 / im.width)
+im, _ = outline(im, 5); add('sp_meteor', im); rec('sp_meteor', src, 'Space Shooter Extension', 'sticker outline added')
+tile('sp_rock', 'rock', size=128)
+for n in ('bee_a', 'bee_b'):
+    src = os.path.join(NPP, 'Enemies/Double', n + '.png'); im = load(src); im = im.crop(im.getbbox()); add('sp_' + n, scaled(im, 84 / im.width)); rec('sp_' + n, src, 'New Platformer Pack')
+
 # ---------- pack into the atlas
 AW = 2048
 items = sorted(sprites.items(), key=lambda kv: -kv[1][0].height)
@@ -218,6 +231,82 @@ for cx in (38, 215, 372, 548, 705):
 bg.convert('RGB').save(os.path.join(OUTD, 'bg_lane.png'), optimize=True)
 rec('bg_lane.png', 'Backgrounds/backgroundColorGrass; PNG/Retina: clouds, houses, trees, fence, bushes', 'Background Elements Remastered', 'composited by tools/build_assets.py; path strip, verge and contact shadows drawn')
 print('bg_lane', bg.size, 'path', PATH_TOP, PATH_BOT)
+
+# ---------- the other worlds: same geometry as the lawn lane (horizon, path, verge), different scenery
+def grad(c0, c1, h):
+    g = Image.new('RGBA', (BW, h)); gd = ImageDraw.Draw(g)
+    for y in range(h):
+        u = y / max(1, h - 1); gd.line((0, y, BW, y), fill=tuple(int(c0[i] + (c1[i] - c0[i]) * u) for i in range(3)) + (255,))
+    return g
+def ramp(im, c0, c1):
+    a = np.asarray(im).astype(np.float32); lum = (a[..., 0] * 0.3 + a[..., 1] * 0.59 + a[..., 2] * 0.11) / 255.0
+    lo, hi = lum[a[..., 3] > 0].min(), lum[a[..., 3] > 0].max(); u = np.clip((lum - lo) / max(1e-3, hi - lo), 0, 1)[..., None]
+    out = a.copy(); out[..., :3] = np.array(c0) * (1 - u) + np.array(c1) * u
+    return Image.fromarray(out.astype(np.uint8), 'RGBA')
+def world(name, sky0, sky1, ground, rim, path, lip, sp_a, sp_b, edge, verge):
+    w = Image.new('RGBA', (BW, BH), sky1 + (255,)); w.paste(grad(sky0, sky1, HORIZON + 4), (0, 0))
+    def place(im, cx, base, sc, shadow=None, flip=False):
+        if flip: im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        im = scaled(im, sc)
+        if shadow:
+            sh = Image.new('RGBA', w.size, (0, 0, 0, 0)); ww = im.width * 0.5
+            ImageDraw.Draw(sh).ellipse((cx - ww, base - ww * 0.16, cx + ww, base + ww * 0.16), fill=shadow); w.alpha_composite(sh)
+        w.alpha_composite(im, (int(cx - im.width / 2), int(base - im.height)))
+    def ground_and_path():
+        d = ImageDraw.Draw(w)
+        d.rectangle((0, HORIZON, BW, BH), fill=ground + (255,)); d.rectangle((0, HORIZON, BW, HORIZON + 7), fill=rim + (255,))
+    def path_strip():
+        d = ImageDraw.Draw(w)
+        d.rectangle((0, PATH_TOP, BW, PATH_BOT), fill=path + (255,)); d.rectangle((0, PATH_TOP, BW, PATH_TOP + 7), fill=lip + (255,)); d.rectangle((0, PATH_TOP - 5, BW, PATH_TOP), fill=edge + (255,))
+        r2 = np.random.RandomState(11)
+        for i in range(46):
+            cx = r2.randint(10, BW - 10); cy = r2.randint(PATH_TOP + 22, PATH_BOT - 14); ww = r2.randint(7, 20); hh = max(3, int(ww * 0.36))
+            d.ellipse((cx - ww, cy - hh, cx + ww, cy + hh), fill=(sp_a if i % 3 else sp_b) + (255,))
+        d.rectangle((0, PATH_BOT, BW, BH), fill=verge + (255,)); d.rectangle((0, PATH_BOT, BW, PATH_BOT + 4), fill=edge + (255,))
+    return w, place, ground_and_path, path_strip
+E = lambda n: load(find('Background Elements Remastered', n)); T2 = lambda n: load(os.path.join(T, n + '.png'))
+# ICE
+w, place, gnd, pth = world('ice', (186, 224, 250), (236, 247, 255), (244, 250, 255), (255, 255, 255), (207, 230, 246), (181, 214, 238), (222, 240, 251), (188, 220, 241), (160, 198, 228), (244, 250, 255))
+m = E('mountains'); place(m, 400, HORIZON + 120, BW / m.width); place(E('mountainA'), 640, HORIZON + 30, 0.62); place(E('mountainC'), 130, HORIZON + 30, 0.5)
+gnd()
+for n, cx, sc in [('treeLongSnow', 44, 0.44), ('treePineSnow', 190, 0.42), ('treeSnow', 330, 0.4), ('treePineSnow', 450, 0.34), ('treeSnow', 565, 0.44), ('treeLongSnow', 668, 0.4), ('treePineSnow', 770, 0.44)]:
+    place(E(n), cx, HORIZON + 22, sc, shadow=(176, 208, 234, 150))
+for cx, base, sc in [(120, HORIZON + 96, 0.7), (420, HORIZON + 110, 0.55), (690, HORIZON + 100, 0.75), (285, HORIZON + 122, 0.4)]:
+    sn = T2('snow'); place(sn.crop(sn.getbbox()), cx, base, sc, shadow=(176, 208, 234, 130))
+pth(); w.convert('RGB').save(os.path.join(OUTD, 'bg_ice.png'), optimize=True)
+# LAVA
+w, place, gnd, pth = world('lava', (255, 146, 88), (255, 214, 140), (84, 66, 80), (106, 86, 100), (150, 132, 142), (122, 104, 116), (164, 147, 156), (136, 118, 129), (58, 42, 54), (255, 122, 26))
+DK0, DK1 = (64, 34, 50), (128, 72, 78)
+m = E('mountains'); place(ramp(m, DK0, DK1), 400, HORIZON + 120, BW / m.width); place(ramp(E('mountainA'), DK0, DK1), 600, HORIZON + 30, 0.66); place(ramp(E('mountainB'), DK0, DK1), 190, HORIZON + 30, 0.6)
+gnd(); d = ImageDraw.Draw(w)
+for cx, cy, rw in [(150, HORIZON + 70, 70), (470, HORIZON + 96, 92), (705, HORIZON + 62, 58)]:
+    rh = rw * 0.3; d.ellipse((cx - rw - 4, cy - rh - 4, cx + rw + 4, cy + rh + 4), fill=(58, 42, 54, 255)); d.ellipse((cx - rw, cy - rh, cx + rw, cy + rh), fill=(255, 138, 42, 255)); d.ellipse((cx - rw * 0.6, cy - rh * 0.55, cx + rw * 0.45, cy + rh * 0.3), fill=(255, 194, 71, 255))
+for cx, base in [(290, HORIZON + 60), (610, HORIZON + 112), (60, HORIZON + 118)]:
+    place(T2('torch_on_a'), cx, base, 0.5, shadow=(44, 32, 42, 140))
+rk = T2('rock'); place(rk.crop(rk.getbbox()), 380, HORIZON + 52, 0.42, shadow=(44, 32, 42, 140)); place(rk.crop(rk.getbbox()), 760, HORIZON + 116, 0.5, shadow=(44, 32, 42, 140), flip=True)
+pth(); lt = scaled(T2('lava_top'), 0.42)
+for x in range(0, BW, lt.width): w.paste(lt, (x, PATH_BOT + 3))
+ImageDraw.Draw(w).rectangle((0, PATH_BOT, BW, PATH_BOT + 4), fill=(58, 42, 54, 255))
+w.convert('RGB').save(os.path.join(OUTD, 'bg_lava.png'), optimize=True)
+# SPACE
+w, place, gnd, pth = world('space', (20, 22, 50), (46, 40, 96), (124, 116, 180), (148, 140, 202), (186, 178, 226), (158, 150, 206), (200, 193, 235), (170, 162, 214), (78, 70, 134), (96, 88, 152))
+d = ImageDraw.Draw(w); r3 = np.random.RandomState(5)
+for i in range(120):
+    x, y, r = r3.randint(0, BW), r3.randint(0, HORIZON), r3.choice([1, 1, 1.5, 2, 2.5]); d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, 255) if i % 4 else (190, 204, 255, 255))
+PL = lambda n: load(find('Planets', n))
+place(PL('planet09'), 640, 232, 0.15); place(PL('planet02'), 150, 150, 0.075); place(PL('planet00'), 400, 96, 0.05)
+d = ImageDraw.Draw(w)
+for cx, rw, rh in [(90, 170, 46), (330, 210, 60), (590, 190, 44), (800, 150, 64)]:
+    d.ellipse((cx - rw, HORIZON - rh, cx + rw, HORIZON + rh), fill=(104, 96, 162, 255))
+gnd(); d = ImageDraw.Draw(w)
+for cx, cy, rw in [(130, HORIZON + 62, 44), (520, HORIZON + 92, 60), (700, HORIZON + 50, 30), (330, HORIZON + 112, 34)]:
+    rh = rw * 0.32; d.ellipse((cx - rw, cy - rh, cx + rw, cy + rh + 4), fill=(148, 140, 202, 255)); d.ellipse((cx - rw, cy - rh, cx + rw, cy + rh), fill=(102, 94, 160, 255))
+mt = load(find('Space Shooter Extension', 'spaceMeteors_003')); place(mt, 430, HORIZON + 44, 0.11, shadow=(84, 76, 140, 150)); place(mt, 772, HORIZON + 118, 0.15, shadow=(84, 76, 140, 150), flip=True)
+place(T2('flag_red_a'), 262, HORIZON + 70, 0.55, shadow=(84, 76, 140, 150))
+pth(); w.convert('RGB').save(os.path.join(OUTD, 'bg_space.png'), optimize=True)
+for n, packs in [('bg_ice.png', 'Background Elements Remastered, New Platformer Pack'), ('bg_lava.png', 'Background Elements Remastered, New Platformer Pack'), ('bg_space.png', 'Planets, Space Shooter Extension, New Platformer Pack')]:
+    rec(n, 'composited by tools/build_assets.py', packs, 'sky, ground, path strip, pools, craters and contact shadows drawn')
+print('worlds built')
 
 # ---------- fonts and audio
 os.makedirs(os.path.join(OUTD, 'fonts'), exist_ok=True); os.makedirs(os.path.join(OUTD, 'audio'), exist_ok=True)

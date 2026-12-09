@@ -702,11 +702,67 @@
    "note": ""
   },
   {
+   "asset": "sp_missile",
+   "source": "2D assets/Space Shooter Extension/PNG/Sprites X2/Missiles/spaceMissiles_001.png",
+   "pack": "Space Shooter Extension",
+   "licence": "CC0-1.0",
+   "note": "turned to point right, enlarged, sticker outline added"
+  },
+  {
+   "asset": "sp_meteor",
+   "source": "2D assets/Space Shooter Extension/PNG/Sprites X2/Meteors/spaceMeteors_001.png",
+   "pack": "Space Shooter Extension",
+   "licence": "CC0-1.0",
+   "note": "sticker outline added"
+  },
+  {
+   "asset": "sp_rock",
+   "source": "2D assets/New Platformer Pack/Sprites/Tiles/Double/rock.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "sp_bee_a",
+   "source": "2D assets/New Platformer Pack/Sprites/Enemies/Double/bee_a.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
+   "asset": "sp_bee_b",
+   "source": "2D assets/New Platformer Pack/Sprites/Enemies/Double/bee_b.png",
+   "pack": "New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": ""
+  },
+  {
    "asset": "bg_lane.png",
    "source": "Backgrounds/backgroundColorGrass; PNG/Retina: clouds, houses, trees, fence, bushes",
    "pack": "Background Elements Remastered",
    "licence": "CC0-1.0",
    "note": "composited by tools/build_assets.py; path strip, verge and contact shadows drawn"
+  },
+  {
+   "asset": "bg_ice.png",
+   "source": "composited by tools/build_assets.py",
+   "pack": "Background Elements Remastered, New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "sky, ground, path strip, pools, craters and contact shadows drawn"
+  },
+  {
+   "asset": "bg_lava.png",
+   "source": "composited by tools/build_assets.py",
+   "pack": "Background Elements Remastered, New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "sky, ground, path strip, pools, craters and contact shadows drawn"
+  },
+  {
+   "asset": "bg_space.png",
+   "source": "composited by tools/build_assets.py",
+   "pack": "Planets, Space Shooter Extension, New Platformer Pack",
+   "licence": "CC0-1.0",
+   "note": "sky, ground, path strip, pools, craters and contact shadows drawn"
   },
   {
    "asset": "fonts/lilita-one-latin-400-normal.woff2",

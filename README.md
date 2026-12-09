@@ -7,9 +7,20 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - An upgrade is picked after each wave. A boss arrives every fifth wave.
+- Every eighth shape carries a super-spin block. Clearing its row spins a wheel that lands on one of five super powers.
+- The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
 
 Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space, P to pause, M to mute.
+
+## Super powers
+
+| World | On every wheel | Only in this world |
+|---|---|---|
+| Backyard | Mega Missile, Giant Charge, Big Gun (10 seconds of free rapid fire) | Bee Swarm, Boulder |
+| Ice | same three | Snowball (freezes what it hits), Blizzard (freezes everything) |
+| Lava | same three | Meteor Shower, Magma Wave (sets zombies burning) |
+| Space | same three | Laser Beam, Black Hole |
 
 ## Layout
 
@@ -18,7 +29,7 @@ Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space
 | `site/` | The deployed game: `index.html` plus `assets/` (atlas, lane background, fonts, sounds). Netlify publishes this folder. |
 | `src/index.src.html` | The source page. `tools/build_html.py` injects `site/assets/frames.json` into it to make `site/index.html`. |
 | `tools/build_assets.py` | Builds the sprite atlas, lane background, sound set and `provenance.json` from the asset packs. |
-| `tools/test.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, touch gestures, keyboard. |
+| `tools/test.js`, `worlds.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, touch gestures, keyboard. |
 | `render/` | three.js page and driver that render the blocky shooter and prop icons from 3D models. |
 | `netlify.toml` | Publish folder for Netlify. |
 
@@ -54,7 +65,8 @@ Every sprite and sound comes from a CC0 Kenney pack; the two fonts are OFL. `sit
 
 Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and the 3D renders from `render/`. `render/drive.js` and `tools/build_assets.py` take their paths as arguments or constants at the top of the file.
 
-## Versions
+## Versions (by commit)
 
-- `v0.1-realtime`: blocks and zombies both run in real time; darts are stored in a clip.
-- `v0.2-turns`: the turn rule above.
+1. Real-time version: blocks and zombies both run in real time; darts are stored in a clip.
+2. Turn rule: the board waits while each volley fires; zombies queue in rows.
+3. Super-spin wheel, eleven super powers, and the Ice, Lava and Space worlds.

@@ -1,0 +1,39 @@
+// Usage: node worlds.js <site-dir> <out-dir>   screenshots of the wheel, every super and every world
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('/opt/npm-tools/node_modules/playwright');
+const site = process.argv[2], out = process.argv[3];
+const MIME = { '.html': 'text/html', '.png': 'image/png', '.json': 'application/json', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); const fp = path.join(site, p === '/' ? 'index.html' : p); if (!fs.existsSync(fp)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' }); fs.createReadStream(fp).pipe(res); });
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })).newPage();
+  const errs = []; page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', e => errs.push('PAGEERROR ' + e.message)); page.on('requestfailed', r => errs.push('REQFAIL ' + r.url()));
+  await page.goto(`http://127.0.0.1:${srv.address().port}/`); await page.waitForFunction('window.__bs && window.__bs.ready'); await page.waitForTimeout(300);
+  await page.evaluate(() => { const bs = window.__bs; bs.save.unl = [1, 1, 0, 0]; bs.manual = true; bs.draw(); });
+  await page.screenshot({ path: path.join(out, 'a_menu.png') });
+  const step = (s) => page.evaluate((s) => { const bs = window.__bs; for (let i = 0; i < Math.round(s * 60); i++) bs.step(1 / 60); bs.draw(); }, s);
+  await page.evaluate(() => { const bs = window.__bs; bs.startRun(); for (let i = 0; i < 90; i++) bs.step(1 / 60); bs.run.wheelQ = 1; });
+  await step(1.3); await page.screenshot({ path: path.join(out, 'b_wheel_spin.png') });
+  await step(1.5); await page.screenshot({ path: path.join(out, 'c_wheel_land.png') });
+  const L = await page.evaluate(() => window.__bs.L);
+  const sc = 390 / 400, top = (844 - L.H * sc) / 2, clip = { x: 0, y: top + L.LT * sc, width: 390, height: (L.LB - L.LT) * sc };
+  const plan = [[0, 'missile', 1.0], [0, 'giant', 0.75], [0, 'gun', 0.8], [0, 'bees', 1.2], [0, 'boulder', 0.8], [1, 'snowball', 0.85], [1, 'blizzard', 0.7], [2, 'meteors', 1.0], [2, 'magma', 0.9], [3, 'laser', 0.8], [3, 'hole', 1.6]];
+  for (const [w, k, t] of plan) {
+    const st = await page.evaluate(([w, k]) => { const bs = window.__bs, run = bs.run; run.wheel = null; run.wheelQ = 0; run.sup = null; run.supQ = []; run.hp = run.maxHp; bs.zombies.length = 0; bs.setWorld(w);
+      for (const z of ['w', 'r', 'w', 'b', 'w', 'r', 'w']) bs.spawnZombie(z); bs.zombies.forEach((z, i) => { z.x = 170 + i * 30; });
+      run.supQ.push(k); return { wi: bs.wi }; }, [w, k]);
+    await step(t); await page.screenshot({ path: path.join(out, `s_${k}.png`), clip });
+  }
+  // a real run through three world changes with the bot, to catch errors
+  const r = await page.evaluate(() => { const bs = window.__bs; bs.startRun(); let t = 0, next = 1, worlds = [], spins = 0;
+    while (t < 420 && bs.scr === 'play' && bs.run.wave < 11) { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { if (bs.run.phT > 0.4) bs.pickCard(0); continue; } if (worlds[worlds.length - 1] !== bs.wi) worlds.push(bs.wi);
+      const p = bs.run.piece; if (p && t >= next && !bs.run.clearing && bs.run.ammo === 0 && !bs.run.wheel) { next = t + 0.9;
+        let best = null; for (let rot = 0; rot < 4; rot++) for (let x = -2; x < 10; x++) { if (!bs.fits(p, rot, x, p.y)) continue; let y = p.y; while (bs.fits(p, rot, x, y + 1)) y++; const g = bs.run.grid.map(r => r.map(c => c ? 1 : 0)); let bad = false; for (const [cx, cy] of bs.cellsOf(p, rot, x, y)) { if (cy < 0) { bad = true; break; } g[cy][cx] = 1; } if (bad) continue; let lines = 0, holes = 0, agg = 0; const R = g.length; for (let r = 0; r < R; r++) if (g[r].every(v => v)) lines++; for (let c = 0; c < 10; c++) { let h = 0; for (let r = 0; r < R; r++) if (g[r][c]) { h = R - r; break; } agg += h; for (let r = R - h; r < R; r++) if (!g[r][c]) holes++; } const score = lines * 8 - holes * 4 - agg * 0.5; if (!best || score > best.score) best = { rot, x, score }; }
+        if (best) { p.rot = best.rot; p.x = best.x; bs.hardDrop(); } } }
+    bs.draw(); return { wave: bs.run.wave, t: Math.round(t), worlds, spins: bs.run.spins, hp: Math.round(bs.run.hp), scr: bs.scr, unl: bs.save.unl }; });
+  console.log('bot', JSON.stringify(r)); await page.screenshot({ path: path.join(out, 'z_after_bot.png') });
+  console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');
+  await browser.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(1); });

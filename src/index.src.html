@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Block Shooter</title>
-<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
+<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Super-spin blocks spin a wheel of super powers such as a mega missile or a giant charge, and the game moves through backyard, ice, lava and space worlds. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
 <link rel="icon" href="data:,">
 <style>
 @font-face{font-family:"Lilita One";src:url(assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -23,7 +23,8 @@ canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display
 'use strict';
 const W = 400, PI = Math.PI, TAU = PI * 2, OUT = '#353541';
 const COLS = 10, HUD_H = 50;
-const CAB = '#5b6092', CAB_HI = '#7277ad', CAB_LO = '#484c78', WELL = '#2b2b38', GRID = '#383849', CREAM = '#fff3c4';
+let CAB = '#5b6092', CAB_HI = '#7277ad', CAB_LO = '#484c78';   // cabinet colours, set per world
+const WELL = '#2b2b38', GRID = '#383849', CREAM = '#fff3c4';
 // vertical layout, set by layout(): H screen height, LT/LB lane top/bottom, CELL block size, ROWS board rows, BX/BY board origin, PX/PW side panel
 let H = 720, LT = HUD_H, LB = 290, CELL = 29, ROWS = 14, BX = 12, BY = 310, PX = 314, PW = 76, layoutLocked = false;
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,6 +76,28 @@ const UPG = [
   {id: 'crate', name: 'Supply Crate', desc: '+30 darts for the next volley', icon: 'ic_crate', max: 99, apply(r) { r.ammo += 30; bump.ammo = 1; }},
   {id: 'lucky', name: 'Lucky Blocks', desc: 'Special blocks give one more shot', icon: 'ic_star', max: 2, apply(r) { r.lucky += 1; }},
 ];
+
+// Worlds: each has its own lane art, cabinet colours and super-spin wheel. The world changes every three waves.
+const WORLDS = [
+  {id: 'yard', name: 'BACKYARD', bg: 'bg_lane', sky: '#cfeffc', cab: '#5b6092', hi: '#7277ad', lo: '#484c78', chip: '#7be08a', supers: ['missile', 'giant', 'gun', 'bees', 'boulder']},
+  {id: 'ice', name: 'ICE', bg: 'bg_ice', sky: '#bae0fa', cab: '#4f7da6', hi: '#6c9bc2', lo: '#3c6588', chip: '#a8e2ff', supers: ['missile', 'giant', 'gun', 'snowball', 'blizzard']},
+  {id: 'lava', name: 'LAVA', bg: 'bg_lava', sky: '#ff9258', cab: '#8a4d52', hi: '#a8656a', lo: '#6c393e', chip: '#ffa24d', supers: ['missile', 'giant', 'gun', 'meteors', 'magma']},
+  {id: 'space', name: 'SPACE', bg: 'bg_space', sky: '#141632', cab: '#4d4284', hi: '#695ca8', lo: '#3a3166', chip: '#c3adff', supers: ['missile', 'giant', 'gun', 'laser', 'hole']},
+];
+const WAVES_PER_WORLD = 3;
+// Super powers won on the wheel. The first three are on every wheel; each world adds two of its own.
+const SUPER = {
+  missile: {name: 'MEGA MISSILE', col: '#ff6b5a'}, giant: {name: 'GIANT CHARGE', col: '#ffcf40'}, gun: {name: 'BIG GUN', col: '#ff8a3c'},
+  bees: {name: 'BEE SWARM', col: '#ffd23c'}, boulder: {name: 'BOULDER', col: '#c8cede'}, snowball: {name: 'SNOWBALL', col: '#e6f6ff'}, blizzard: {name: 'BLIZZARD', col: '#8fd8ff'},
+  meteors: {name: 'METEOR SHOWER', col: '#ff9a3c'}, magma: {name: 'MAGMA WAVE', col: '#ff7a1a'}, laser: {name: 'LASER BEAM', col: '#6ef0ff'}, hole: {name: 'BLACK HOLE', col: '#b79cff'},
+};
+// supers that sweep along the lane from the left: speed, reach, damage, knockback, and what they leave behind
+const SWEEP = {
+  giant: {sp: 300, w: 40, dmg: 140, kb: 170}, boulder: {sp: 250, w: 36, dmg: 170, kb: 90},
+  snowball: {sp: 230, w: 38, dmg: 100, kb: 60, freeze: 4.5}, magma: {sp: 210, w: 34, dmg: 90, kb: 30, burn: 6},
+};
+const WHEEL_COLS = ['#ff6b5a', '#ffcf40', '#5ad16e', '#6ec8ff', '#b79cff', '#ff8a3c'];
+const WHEEL_SPIN = 2.3, WHEEL_SHOW = 1.1;
 
 // ---------- canvas
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -151,13 +174,15 @@ const sfx = {
 };
 
 // ---------- state
-let save = {best: 0, tut: 0};
+let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0]};
 try { const s = JSON.parse(localStorage.getItem('blockshooter.v1') || 'null'); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) {}
+if (!Array.isArray(save.unl) || save.unl.length !== 4) save.unl = [1, 0, 0, 0]; save.unl[0] = 1; if (!(save.start >= 0 && save.start < 4 && save.unl[save.start])) save.start = 0;
 function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringify(save)); } catch (e) {} }
 
 let scr = 'menu', ph = 'play', time = 0, manual = false;
 let run = null, zombies = [], shots = [], parts = [], floats = [], flyers = [], coinsFx = [], booms = [], debris = [];
-let shake = 0, zid = 0;
+let shake = 0, zid = 0, wi = 0;
+function setWorld(i) { wi = i; const w = WORLDS[i]; CAB = w.cab; CAB_HI = w.hi; CAB_LO = w.lo; }
 const bump = {ammo: 0, coin: 0, hp: 0, sp: 0};
 const input = {left: false, right: false, down: false, dasT: 0, dasDir: 0, touch: null, keys: false};
 const hero = {x: 50, get y() { return LB - 54; }};
@@ -174,7 +199,9 @@ function startRun() {
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
     spawnList: [], spawnT: 0, gap: 3, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
+    supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0,
   };
+  setWorld(run.w0);
   for (let i = 0; i < 3; i++) run.queue.push(makeNext());
   scr = 'play'; paused = false;
   startWave();
@@ -195,7 +222,8 @@ function makeNext() {
   if (!run.bag.length) run.bag = shuffle([0, 1, 2, 3, 4, 5, 6]);
   run.count++;
   let sp = null;
-  if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(4), k: run.spCycle.pop()}; }   // every third shape carries special ammo
+  if (run.count % 8 === 0) sp = {i: irnd(4), k: 9};   // every eighth shape carries a super-spin block
+  else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(4), k: run.spCycle.pop()}; }   // every third shape carries special ammo
   return {t: run.bag.pop(), sp};
 }
 function spawnPiece() {
@@ -208,7 +236,7 @@ function spawnPiece() {
 function grounded() { const p = run.piece; return p && !fits(p, p.rot, p.x, p.y + 1); }
 function nudgeLock() { if (grounded() && run.lockMoves < 12) { run.lockT = 0; run.lockMoves++; } }
 // Turn rule: while the blaster has anything to fire (darts, special ammo, ammo still flying up to it, shots in the air), the board waits.
-function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0; }
+function volley() { return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.wheel || run.wheelQ > 0 || !!run.sup || run.supQ.length > 0; }
 function canAct() { return scr === 'play' && ph !== 'draft' && !paused && run.piece && !run.clearing && !volley(); }
 function tryMove(dx) {
   if (!canAct()) return false; const p = run.piece;
@@ -250,7 +278,7 @@ function finishClear() {
   const total = ROW_AMMO[Math.min(4, n)] + run.clip * n;
   for (const r of rows) {
     const y = BY + r * CELL + CELL / 2;
-    for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
+    for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp === 9) { run.wheelQ++; stars(BX + c * CELL + CELL / 2, y, 6, 240, 16); } else if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
   }
   for (let i = 0; i < total; i++) { const r = rows[i % n]; flyers.push({k: 'dart', x0: BX + rnd(0.5, COLS - 0.5) * CELL, y0: BY + r * CELL + CELL / 2, x1: tx, y1: ty, t: -k * 0.022, dur: 0.42 + rnd(0, 0.12)}); k++; }
   const top = rows[0];
@@ -291,6 +319,8 @@ function boardUpdate(dt) {
 // ---------- waves and upgrades
 function startWave() {
   run.wave++; const n = run.wave, list = [];
+  const nw = (run.w0 + Math.floor((n - 1) / WAVES_PER_WORLD)) % WORLDS.length, moved = nw !== wi;
+  if (moved) { setWorld(nw); if (!save.unl[nw]) { save.unl[nw] = 1; persist(); } }
   let budget = 3.5 + n * 1.7, brutes = n < 4 ? 0 : n < 6 ? n - 3 : 99;
   while (budget > 0.5) {
     const opts = ['w', 'w'];
@@ -303,7 +333,7 @@ function startWave() {
   run.spawnList = list; run.waveTotal = list.length; run.waveKills = 0; run.spawnT = n === 1 ? 3.5 : 1.8;
   run.gap = Math.max(1.1, 3.6 - n * 0.14);
   ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
-  setBanner('WAVE ' + n, '#ffffff', 1.5);
+  if (moved) setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); else setBanner('WAVE ' + n, '#ffffff', 1.5);
 }
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
@@ -345,7 +375,7 @@ function addCoins(x, y, n) {
 function fxUpdate(dt) {
   for (const k in bump) bump[k] = Math.max(0, bump[k] - dt * 4);
   shake = Math.max(0, shake - dt * 30);
-  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.t >= p.life) parts.splice(i, 1); }
+  for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t += dt; if (p.t < 0) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.t >= p.life) parts.splice(i, 1); }
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t >= f.life) floats.splice(i, 1); }
   for (let i = booms.length - 1; i >= 0; i--) { const b = booms[i]; b.t += dt; if (b.t >= b.dur) booms.splice(i, 1); }
   for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.t += dt; if (d.t < 0) continue; d.vy += 1400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; if (d.y > H + 40) debris.splice(i, 1); }
@@ -402,15 +432,90 @@ function fireSpecial(k, t) {
   else if (k === 2) { shots.push({k: 'fire', x: m.x, y: m.y, vx: 430, seen: {}, rot: 0}); sfx.fire(); }
   else { shots.push({k: 'frost', x: m.x, y: m.y, tg: t, rot: 0}); sfx.shoot(); }
 }
-function explode(x, y) {
-  const R = 66; booms.push({x, y: y - 18, t: 0, dur: 0.42, size: R * 2.7}); sfx.bomb(); if (!CALM) shake = Math.max(shake, 7);
-  for (const z of zombies) if (!z.dead && Math.abs(z.x - x) < R + z.h * 0.12) { damage(z, 55 * run.power, '#ffcf40'); z.kb = Math.max(z.kb, ZTYPE[z.k].boss ? 20 : 70); }
+function explode(x, y, R, dmg) {
+  R = R || 66; dmg = dmg || 55; booms.push({x, y: y - 18, t: 0, dur: 0.42, size: R * 2.7}); sfx.bomb(); if (!CALM) shake = Math.max(shake, 7);
+  for (const z of zombies) if (!z.dead && Math.abs(z.x - x) < R + z.h * 0.12) { damage(z, dmg * run.power, '#ffcf40'); z.kb = Math.max(z.kb, ZTYPE[z.k].boss ? 20 : 70); }
+}
+function startSuper(k) {
+  const s = run.sup = {k, t: 0, x: -60, seen: {}, n: 0, acc: 0, next: 0}; run.spins++;
+  setBanner(SUPER[k].name + '!', SUPER[k].col, 1.3);
+  if (SWEEP[k]) play('jam', 0.7);
+  else if (k === 'missile') {
+    const m = muzzle(); let sx = 0, c = 0; for (const z of zombies) if (!z.dead && z.x < W) { sx += z.x; c++; }
+    s.x = m.x; s.y = m.y; s.tx = clamp(c ? sx / c : W * 0.6, 150, W - 50); s.ty = hero.y - 22; s.rot = 0; sfx.fire();
+  } else if (k === 'gun') s.dur = 10;
+  else if (k === 'bees') s.dur = 5;
+  else if (k === 'blizzard') {
+    s.dur = 1.6; sfx.freeze();
+    for (const z of zombies) if (!z.dead && z.x < W + 10) { z.frozen = Math.max(z.frozen, 6.5); damage(z, 45 * run.power, '#8fd8ff'); }
+    for (let i = 0; i < 44; i++) parts.push({name: 'dot', x: rnd(0, W + 60), y: LT + rnd(0, 50), vx: rnd(-70, -20), vy: rnd(50, 110), g: 0, rot: 0, vr: 0, t: -rnd(0, 0.5), life: rnd(0.8, 1.4), size: rnd(3, 6)});
+  } else if (k === 'meteors') s.dur = 2.6;
+  else if (k === 'laser') { s.dur = 3; play('crit', 0.7, 0.7); }
+  else if (k === 'hole') { s.dur = 3.6; s.hx = W * 0.68; s.hy = hero.y - 30; play('deny', 0.5, 0.6); }
+}
+function megaBoom(x, y) {
+  booms.push({x, y: y - 30, t: 0, dur: 0.55, size: 390}); booms.push({x: x - 70, y: y - 10, t: -0.08, dur: 0.45, size: 200}); booms.push({x: x + 76, y: y - 16, t: -0.14, dur: 0.45, size: 220});
+  sfx.bomb(); if (!CALM) shake = 13;
+  for (const z of zombies) if (!z.dead && Math.abs(z.x - x) < 175) { damage(z, 220 * run.power, '#ff6b5a'); z.kb = Math.max(z.kb, ZTYPE[z.k].boss ? 30 : 130); }
+}
+function superUpdate(dt) {
+  const s = run.sup, P = run.power, SW = SWEEP[s.k]; s.t += dt; let done = false;
+  if (SW) {
+    s.x += SW.sp * dt;
+    for (const z of zombies) if (!z.dead && !s.seen[z.id] && Math.abs(z.x - s.x) < SW.w) {
+      s.seen[z.id] = 1; damage(z, SW.dmg * P, SUPER[s.k].col); sfx.hit(); if (!CALM) shake = Math.max(shake, 4);
+      if (!z.dead) { z.kb = Math.max(z.kb, SW.kb * (ZTYPE[z.k].boss ? 0.3 : 1)); if (SW.freeze) z.frozen = Math.max(z.frozen, SW.freeze); if (SW.burn) z.burn = SW.burn; }
+    }
+    done = s.x > W + 90;
+  } else if (s.k === 'missile') {
+    if (!s.hit) { const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), st = 430 * dt; s.rot = Math.atan2(dy, dx); if (d <= st + 4) { s.hit = true; s.t = 0; megaBoom(s.tx, s.ty); } else { s.x += dx / d * st; s.y += dy / d * st; } }
+    else done = s.t > 0.6;
+  } else if (s.k === 'gun') {
+    s.acc -= dt;
+    if (s.acc <= 0) { s.acc = 0.07; const t = pickTarget(true); if (t) { const m = muzzle(), d = run.dmg * 1.5; shots.push({k: 'dart', x: m.x, y: m.y, tg: t, dmg: d, rot: 0, big: true}); t.pend += d; run.ha = {k: 'shoot', t: 0}; sfx.shoot(); } }
+    done = s.t >= s.dur;
+  } else if (s.k === 'bees') {
+    s.acc += dt; if (s.acc >= 0.5) { s.acc -= 0.5; for (const z of zombies) if (!z.dead && z.x < W) damage(z, 14 * P, '#ffd23c'); play('pour', 0.3, 1.7, 0.1); }
+    done = s.t >= s.dur;
+  } else if (s.k === 'blizzard') done = s.t >= s.dur;
+  else if (s.k === 'meteors') {
+    s.next -= dt;
+    if (s.n < 9 && s.next <= 0) {
+      s.next = 0.22; s.n++; const live = zombies.filter(z => !z.dead && z.x < W), z = live.length ? live[irnd(live.length)] : null;
+      const tx = z ? z.x : rnd(140, W - 30), ty = z ? z.y - 8 : rowY(irnd(3));
+      shots.push({k: 'meteor', x0: tx - 150, y0: LT - 30, x1: tx, y1: ty, x: tx - 150, y: LT - 30, t: 0, dur: 0.5});
+    }
+    done = s.n >= 9 && s.t > s.dur;
+  } else if (s.k === 'laser') {
+    s.acc += dt; if (s.acc >= 0.25) { s.acc -= 0.25; for (const z of zombies) if (!z.dead && z.x < W + 10) damage(z, 45 * P, '#6ef0ff'); play('hit', 0.2, 1.6, 0.1); }
+    run.ha = {k: 'shoot', t: 0.06}; done = s.t >= s.dur;
+  } else if (s.k === 'hole') {
+    s.acc += dt;
+    for (const z of zombies) if (!z.dead && z.x < W + 20) { z.x += clamp(s.hx - z.x, -1, 1) * 70 * dt * (ZTYPE[z.k].boss ? 0.3 : 1); z.frozen = Math.max(z.frozen, 0.1); }
+    if (s.acc >= 0.5) { s.acc -= 0.5; for (const z of zombies) if (!z.dead && Math.abs(z.x - s.hx) < 150) damage(z, 30 * P, '#b79cff'); }
+    if (s.t >= s.dur) { for (const z of zombies) if (!z.dead && Math.abs(z.x - s.hx) < 130) damage(z, 70 * P, '#b79cff'); stars(s.hx, s.hy, 10, 260, 18); sfx.bomb(); done = true; }
+  }
+  if (done) run.sup = null;
+}
+// the super-spin wheel: spins by itself, lands on one of the world's five supers
+function startWheel() {
+  run.wheelQ--; const set = WORLDS[wi].supers, seg = TAU / set.length, idx = irnd(set.length), a0 = rnd(0, TAU);
+  let a1 = -PI / 2 - (idx + 0.5) * seg; while (a1 < a0 + TAU * 3) a1 += TAU;   // the middle of the winning wedge stops under the pointer
+  run.wheel = {t: 0, set, idx, a0, a1, last: 0, landed: false}; sfx.card();
+}
+function wheelAngle() { const w = run.wheel, u = clamp(w.t / WHEEL_SPIN, 0, 1); return w.a0 + (w.a1 - w.a0) * (1 - Math.pow(1 - u, 3)); }
+function wheelUpdate(dt) {
+  const w = run.wheel; w.t += dt;
+  const tick = Math.floor(wheelAngle() / (TAU / w.set.length));
+  if (w.t < WHEEL_SPIN && tick !== w.last) { w.last = tick; play('tick', 0.5, 1.2, 0.03); }
+  if (!w.landed && w.t >= WHEEL_SPIN) { w.landed = true; play('star', 0.8); play('special', 0.6); if (!CALM) shake = 4; }
+  if (w.t >= WHEEL_SPIN + WHEEL_SHOW) { run.supQ.push(w.set[w.idx]); run.wheel = null; }
 }
 function battleUpdate(dt) {
   // spawns
   if (ph === 'play' && run.spawnList.length) {
     run.spawnT -= dt;
-    if ((run.ammo > 0 || run.specials.length) && run.spawnT > 0.3 && !zombies.some(z => !z.dead && z.hp - z.pend > 0)) run.spawnT = 0.3;   // darts waiting, nothing to shoot
+    if ((run.ammo > 0 || run.specials.length || run.supQ.length) && run.spawnT > 0.3 && !zombies.some(z => !z.dead && z.hp - z.pend > 0)) run.spawnT = 0.3;   // darts waiting, nothing to shoot
     if (run.spawnT <= 0) { spawnZombie(run.spawnList.shift()); run.spawnT = run.gap * rnd(0.65, 1.3); }
   }
   // zombies queue in their row: each stops behind the one ahead, so only the front of each row bites
@@ -438,7 +543,10 @@ function battleUpdate(dt) {
   run.ha.t += dt; if (run.ha.k === 'shoot' && run.ha.t > 0.19) run.ha = {k: 'idle', t: 0};
   if (run.hp > 0 && ph !== 'draft') {
     if (run.specials.length && run.spT <= 0) { const t = pickTarget(true); if (t) { fireSpecial(run.specials.shift(), t); run.spT = 0.45; run.fireT = Math.max(run.fireT, 0.18); } }
-    else if (run.ammo > 0 && run.fireT <= 0) { const t = pickTarget(false); if (t) { fireDart(t); run.fireT = run.rate; } }
+    else if (run.ammo > 0 && run.fireT <= 0 && !(run.sup && (run.sup.k === 'gun' || run.sup.k === 'laser'))) { const t = pickTarget(false); if (t) { fireDart(t); run.fireT = run.rate; } }
+    // super powers from the wheel, one at a time
+    if (!run.sup && run.supQ.length && pickTarget(true)) startSuper(run.supQ.shift());
+    if (run.sup) superUpdate(dt);
   }
   // shots
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -465,6 +573,10 @@ function battleUpdate(dt) {
       s.t += dt; const u = Math.min(1, s.t / s.dur);
       s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * PI) * 56;
       if (u >= 1) { shots.splice(i, 1); explode(s.x1, s.y1); }
+    } else if (s.k === 'meteor') {
+      s.t += dt; const u = Math.min(1, s.t / s.dur);
+      s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u;
+      if (u >= 1) { shots.splice(i, 1); explode(s.x1, s.y1, 58, 70); }
     } else if (s.k === 'fire') {
       s.x += s.vx * dt; s.rot += dt * 14;
       for (const z of zombies) if (!z.dead && !s.seen[z.id] && Math.abs(z.x - s.x) < 16) { s.seen[z.id] = 1; damage(z, 26 * run.power, '#ff9a3c'); if (!z.dead) { z.burn = 4; } sfx.hit(); }
@@ -487,18 +599,20 @@ function update(dt) {
   if (scr !== 'play') return;
   run.t += dt;
   if (ph === 'draft') { run.phT += dt; run.ha.t += dt; return; }
+  if (run.wheel) { wheelUpdate(dt); return; }
+  if (run.wheelQ > 0 && !run.clearing) { startWheel(); return; }
   if (ph === 'clear') { run.phT += dt; boardUpdate(dt); battleUpdate(dt); if (run.phT > 1.5) openDraft(); return; }
   boardUpdate(dt); if (scr !== 'play') return;
   battleUpdate(dt);
 }
 
 // ---------- assets
-let ATLAS = null, BG = null, ready = false;
+let ATLAS = null, ready = false; const BGS = {};
 function loadImage(src) {
   return new Promise(res => { if (typeof Image === 'undefined') { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 }
 function loadAssets() {
-  const jobs = [loadImage('assets/atlas.png').then(im => { ATLAS = im; }), loadImage('assets/bg_lane.png').then(im => { BG = im; })];
+  const jobs = [loadImage('assets/atlas.png').then(im => { ATLAS = im; }), ].concat(WORLDS.map(w => loadImage('assets/' + w.bg + '.png').then(im => { BGS[w.bg] = im; })));
   try { if (document.fonts && document.fonts.load) { jobs.push(document.fonts.load('20px "Lilita One"').catch(() => {})); jobs.push(document.fonts.load('600 14px "Fredoka"').catch(() => {})); } } catch (e) {}
   Promise.all(jobs).then(() => { ready = true; }, () => { ready = true; });
   preloadAudio();
@@ -595,12 +709,14 @@ function drawZombie(z) {
   chr(zFrame(z), z.x, y, sc, o);
   if (ZTYPE[z.k].boss && !z.dead) spr('crown', z.x - z.h * 0.04, z.y - z.h * 0.98 + (CALM ? 0 : Math.sin(z.at * 4) * 1.5), z.h * 0.34, {rot: -0.12});
   if (z.burn > 0 && !z.dead) spr('ic_fire', z.x, z.y - z.h - 6, 13, {rot: CALM ? 0 : Math.sin(time * 9 + z.id) * 0.3});
+  if (wi === 3 && !z.dead) helmet(z.x - z.h * 0.03, z.y - z.h * 0.74, z.h * 0.3);
 }
 function drawLane() {
   ctx.save(); ctx.beginPath(); ctx.rect(0, LT, W, LB - LT); ctx.clip();
   const sx = shake > 0.3 ? rnd(-1, 1) * shake * 0.4 : 0, sy = shake > 0.3 ? rnd(-1, 1) * shake * 0.4 : 0;
   ctx.translate(sx, sy);
-  ctx.fillStyle = '#cfeffc'; ctx.fillRect(-10, LT - 10, W + 20, LB - LT + 20);
+  const BG = BGS[WORLDS[wi].bg];
+  ctx.fillStyle = WORLDS[wi].sky; ctx.fillRect(-10, LT - 10, W + 20, LB - LT + 20);
   if (BG) ctx.drawImage(BG, -4, LB - 320, W + 8, 320); else { ctx.fillStyle = '#25c075'; ctx.fillRect(0, LB - 170, W, 170); ctx.fillStyle = '#f3e0b5'; ctx.fillRect(0, LB - 102, W, 90); }
   // everything standing on the path, back to front
   const ents = [];
@@ -615,15 +731,18 @@ function drawLane() {
     const fall = a.k === 'die' ? 58 * Math.min(1, a.t * 3) : 0;   // knocked onto his back: slide so the body stays in view
     shadow(hero.x + fall * 0.2, hero.y, a.k === 'die' ? 21 + 22 * Math.min(1, a.t * 3) : 21);
     drawHeroAt(hero.x + fall, hy, heroFrame(), o);
+    if (wi === 3 && a.k !== 'die') helmet(hero.x + 3, hy - 60, 17);
   }
   // shots
   for (const s of shots) {
-    if (s.k === 'dart') spr('dart', s.x, s.y, 20, {rot: s.rot});
+    if (s.k === 'dart') spr('dart', s.x, s.y, s.big ? 30 : 20, {rot: s.rot});
+    else if (s.k === 'meteor') { spr('sp_meteor', s.x, s.y, 30, {rot: s.t * 8}); spr('ic_fire', s.x - 12, s.y - 16, 16, {rot: -0.8}); }
     else if (s.k === 'bomb') spr('ic_bomb', s.x, s.y, 22, {rot: s.t * 9});
     else if (s.k === 'fire') spr('ic_fire', s.x, s.y, 26, {rot: s.rot});
     else spr('ic_frost', s.x, s.y, 20, {rot: s.rot + PI / 2});
   }
-  for (const b of booms) spr('boom' + Math.min(8, Math.floor(b.t / b.dur * 9)), b.x, b.y, b.size);
+  if (run && run.sup) drawSuper(run.sup);
+  for (const b of booms) if (b.t >= 0) spr('boom' + Math.min(8, Math.floor(b.t / b.dur * 9)), b.x, b.y, b.size);
   // health bars under zombies, clear of faces
   for (const z of zombies) {
     if (z.dead || z.hp >= z.maxHp) continue;
@@ -650,10 +769,86 @@ function drawHeroPills() {
   for (let i = 0; i < Math.min(4, run.specials.length); i++) sprH(SPECIAL[run.specials[i]].icon, hero.x + 34 + i * 17, hero.y - 80, 15 * (i === 0 ? 1 + bump.sp * 0.3 : 1));
 }
 
+// ---------- supers and wheel art
+function helmet(x, y, r) {
+  ctx.fillStyle = 'rgba(255,255,255,.2)'; ell(x, y, r, r); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, r * 0.68, -2.5, -1.8); ctx.stroke();
+}
+function drawSnowball(x, y, r) {
+  ctx.save(); ell(x, y, r, r); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.clip();
+  ctx.fillStyle = '#cfe6f6'; ell(x + r * 0.35, y + r * 0.45, r * 0.95, r * 0.8); ctx.fill(); ctx.fillStyle = '#ffffff'; ell(x - r * 0.1, y - r * 0.15, r * 0.86, r * 0.8); ctx.fill(); ctx.restore();
+  ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(2, r * 0.12); ell(x, y, r, r); ctx.stroke();
+}
+function drawBeam(x0, x1, y, h) {
+  ctx.fillStyle = OUT; rr(x0 - 3, y - h / 2 - 3, x1 - x0 + 6, h + 6, h / 2 + 3); ctx.fill();
+  ctx.fillStyle = '#6ef0ff'; rr(x0, y - h / 2, x1 - x0, h, h / 2); ctx.fill();
+  ctx.fillStyle = '#ffffff'; rr(x0 + 2, y - h * 0.2, x1 - x0 - 4, h * 0.4, h * 0.2); ctx.fill();
+}
+function drawHole(x, y, r, rot) {
+  ctx.fillStyle = '#3a2d6b'; ell(x, y, r, r); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(2, r * 0.1); ctx.stroke();
+  ctx.fillStyle = '#16102e'; ell(x, y, r * 0.6, r * 0.6); ctx.fill();
+  ctx.strokeStyle = '#b79cff'; ctx.lineWidth = Math.max(1.5, r * 0.12); ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x, y, r * 0.8, rot + i * TAU / 3, rot + i * TAU / 3 + 0.9); ctx.stroke(); }
+}
+function drawWheelIcon(x, y, r, rot) {
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = WHEEL_COLS[i]; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, rot + i * TAU / 6, rot + (i + 1) * TAU / 6); ctx.closePath(); ctx.fill(); }
+  ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, r * 0.16); ell(x, y, r, r); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ell(x, y, r * 0.28, r * 0.28); ctx.fill(); ctx.lineWidth = Math.max(1, r * 0.1); ctx.stroke();
+}
+function superIcon(k, x, y, s) {
+  if (k === 'missile') spr('sp_missile', x, y, s * 1.15, {rot: -0.6});
+  else if (k === 'giant') chr('hero_idle0', x - s * 0.12, y + s * 0.56, s * 1.15 / DATA.hero.height);
+  else if (k === 'gun') spr('ic_blaster', x, y, s * 1.2);
+  else if (k === 'bees') spr('sp_bee_a', x, y, s);
+  else if (k === 'boulder') spr('sp_rock', x, y, s * 1.1);
+  else if (k === 'snowball') drawSnowball(x, y, s * 0.46);
+  else if (k === 'blizzard') sprH('ic_frost', x, y, s * 0.9);
+  else if (k === 'meteors') spr('sp_meteor', x, y, s * 0.9);
+  else if (k === 'magma') sprH('ic_fire', x, y, s);
+  else if (k === 'laser') drawBeam(x - s * 0.5, x + s * 0.5, y, s * 0.3);
+  else if (k === 'hole') drawHole(x, y, s * 0.46, time * 3);
+}
+function drawSuper(s) {
+  const k = s.k, fy = hero.y;
+  if (k === 'giant') { shadow(s.x, fy + 6, 50); chr('hero_shoot' + (Math.floor(s.t * 12) % 4), s.x, fy + 8 - (CALM ? 0 : Math.abs(Math.sin(s.t * 14)) * 10), 190 / DATA.hero.height); }
+  else if (k === 'boulder') { shadow(s.x, fy + 4, 34); spr('sp_rock', s.x, fy - 26, 86, {rot: s.t * 7}); }
+  else if (k === 'snowball') { const r = 30 + Math.min(16, s.t * 12); shadow(s.x, fy + 4, r); drawSnowball(s.x, fy - r + 6, r); }
+  else if (k === 'magma') {
+    const b = LB - 14, top = LB - 100, x = s.x;
+    const wave = (dx, dy, f) => { ctx.beginPath(); ctx.moveTo(x - 96 + dx, b); ctx.quadraticCurveTo(x - 40 + dx, top + 24 + dy, x + 4 + dx * 0.4, top + dy); ctx.quadraticCurveTo(x + 46 - dx * 0.3, top + 20 + dy, x + 24, b - 34 + dy * 0.4); ctx.quadraticCurveTo(x + 18, b - 8, x + 36 - dx * 0.4, b); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
+    wave(0, 0, '#ff7a1a'); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke(); wave(14, 16, '#ffc247');
+  }
+  else if (k === 'missile') { if (!s.hit) spr('sp_missile', s.x, s.y, 56, {rot: s.rot}); }
+  else if (k === 'laser') { const m = muzzle(); drawBeam(m.x + 4, W + 30, m.y, 15 + (CALM ? 0 : Math.sin(s.t * 40) * 2)); }
+  else if (k === 'hole') drawHole(s.hx, s.hy, 36 * Math.min(1, s.t * 4), s.t * 5);
+  else if (k === 'bees') {
+    const live = zombies.filter(z => !z.dead && z.x < W + 10); if (!live.length) return;
+    for (let i = 0; i < 12; i++) { const z = live[i % live.length], a = s.t * 5 + i * 0.9; spr((Math.floor(time * 14) + i) % 2 ? 'sp_bee_a' : 'sp_bee_b', z.x + Math.cos(a) * 20, z.y - z.h * 0.62 + Math.sin(a * 1.3) * 13, 15); }
+  }
+  if (k === 'gun' || k === 'laser' || k === 'bees') {   // time left
+    const w = 58, x = hero.x - 26, y = hero.y - 100, f = clamp(1 - s.t / s.dur, 0, 1);
+    ctx.fillStyle = OUT; rr(x - 1.5, y - 1.5, w + 3, 10, 5); ctx.fill(); ctx.fillStyle = SUPER[k].col; rr(x, y, Math.max(6, w * f), 7, 3.5); ctx.fill();
+  }
+}
+function drawWheel() {
+  const w = run.wheel, n = w.set.length, seg = TAU / n, rot = wheelAngle();
+  ctx.fillStyle = 'rgba(43,43,56,.78)'; ctx.fillRect(0, LB + 1.5, W, H - LB);
+  const R = Math.min(118, (H - LB) * 0.31), cx = W / 2, cy = LB + (H - LB) * 0.5 + 4;
+  otxt('SUPER SPIN!', cx, cy - R - 40, 28, '#ffcf40', OUT, 7);
+  ctx.fillStyle = OUT; ell(cx, cy, R + 7, R + 7); ctx.fill();
+  for (let i = 0; i < n; i++) { ctx.fillStyle = WHEEL_COLS[i % WHEEL_COLS.length]; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, rot + i * seg, rot + (i + 1) * seg); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke(); }
+  if (w.landed) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 3, rot + w.idx * seg, rot + (w.idx + 1) * seg); ctx.closePath(); ctx.stroke(); }
+  for (let i = 0; i < n; i++) { const a = rot + (i + 0.5) * seg, s = w.landed && i === w.idx ? 40 + Math.sin(Math.min(1, (w.t - WHEEL_SPIN) * 4) * PI) * 8 : 36; superIcon(w.set[i], cx + Math.cos(a) * R * 0.62, cy + Math.sin(a) * R * 0.62, s); }
+  ctx.fillStyle = '#ffffff'; ell(cx, cy, 13, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx - 13, cy - R - 16); ctx.lineTo(cx + 13, cy - R - 16); ctx.lineTo(cx, cy - R + 8); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+  if (w.landed) { const k = w.set[w.idx], u = Math.min(1, (w.t - WHEEL_SPIN) / 0.18); otxt(SUPER[k].name + '!', cx, cy + R + 36, 27 * (0.7 + 0.3 * u), SUPER[k].col, OUT, 7); }
+}
+
 // ---------- cabinet
 const PREV_CELL = 13;
 function drawCell(cell, x, y, s) {
-  if (cell.sp) { spr('blk_white', x + s / 2, y + s / 2, s + 1); sprH(SPECIAL[cell.sp].icon, x + s / 2, y + s / 2 + (CALM ? 0 : Math.sin(time * 5 + x * 0.1) * s * 0.03), s * 0.7); }
+  if (cell.sp === 9) { spr('blk_white', x + s / 2, y + s / 2, s + 1); drawWheelIcon(x + s / 2, y + s / 2, s * 0.34, CALM ? 0 : time * 2.5); }
+  else if (cell.sp) { spr('blk_white', x + s / 2, y + s / 2, s + 1); sprH(SPECIAL[cell.sp].icon, x + s / 2, y + s / 2 + (CALM ? 0 : Math.sin(time * 5 + x * 0.1) * s * 0.03), s * 0.7); }
   else spr(cell.s, x + s / 2, y + s / 2, s + 1);
 }
 function drawMini(nx, cx, cy, s) {
@@ -729,7 +924,7 @@ function drawSide() {
   }
 }
 function drawHint() {
-  if (save.tut || run.placed > 0 || run.t < 0.4) return;
+  if (save.tut || run.placed > 0 || run.t < 0.4 || run.wheel) return;
   const cx = BX + COLS * CELL / 2, y = BY + ROWS * CELL - 96, w = COLS * CELL - 30;
   panel(cx - w / 2, y, w, 82, 14, '#ffffff');
   const items = input.keys ? [['← →', 'MOVE'], ['↑', 'TURN'], ['SPACE', 'DROP']] : [['DRAG', 'MOVE'], ['TAP', 'TURN'], ['FLICK ↓', 'DROP']];
@@ -748,7 +943,7 @@ function drawFx() {
     const x = (1 - u) * (1 - u) * c.x0 + 2 * (1 - u) * u * mx + u * u * P_COIN.x, y = (1 - u) * (1 - u) * c.y0 + 2 * (1 - u) * u * my + u * u * P_COIN.y;
     spr('ic_coin', x, y, 15);
   }
-  for (const p of parts) { const u = p.t / p.life; spr(p.name, p.x, p.y, p.size * (1 - u * u), {rot: p.rot}); }
+  for (const p of parts) { if (p.t < 0) continue; const u = p.t / p.life; if (p.name === 'dot') { ctx.fillStyle = '#ffffff'; ell(p.x, Math.min(p.y, LB - 6), p.size / 2, p.size / 2); ctx.fill(); } else spr(p.name, p.x, p.y, p.size * (1 - u * u), {rot: p.rot}); }
   for (const f of floats) {
     const u = f.t / f.life, y = f.y - ease(Math.min(1, u * 1.6)) * f.rise, s = f.size * (u < 0.12 ? 0.7 + u / 0.12 * 0.45 : u < 0.2 ? 1.15 - (u - 0.12) / 0.08 * 0.15 : 1);
     ctx.font = s + 'px ' + FD; const tw = ctx.measureText(f.s).width, iw = f.icon ? s * 0.8 : 0;
@@ -823,8 +1018,18 @@ function drawMenu() {
   dtxt('→', 176, y2, 20, '#ffffff'); sprH('ic_bomb', 198, y2, 17); sprH('ic_fire', 214, y2, 15); sprH('ic_frost', 230, y2, 15);
   txt('special ammo', 246, y2 + 1, 13, '#dfe2ff', 'left');
   button(R_PLAY(), 'PLAY', '#ff8a3c', 30);
-  if (save.best > 0) { const r = R_PLAY(); spr('ic_star', W / 2 - 52, r[1] + 84, 20); dtxt('BEST  WAVE ' + save.best, W / 2 + 10, r[1] + 85, 16, '#ffffff'); }
+  const rp = R_PLAY();
+  if (save.best > 0) { spr('ic_star', W / 2 - 52, rp[1] + 79, 18); dtxt('BEST  WAVE ' + save.best, W / 2 + 10, rp[1] + 80, 15, '#ffffff'); }
+  // start world: unlocked by reaching it
+  for (let i = 0; i < WORLDS.length; i++) {
+    const r = worldRect(i), on = save.unl[i], sel = i === save.start;
+    ctx.fillStyle = on ? (sel ? WORLDS[i].chip : CREAM) : '#8d8fa8'; rr(r[0], r[1], r[2], r[3], 11); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; ctx.stroke();
+    if (on) dtxt(WORLDS[i].name, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, 12.5, OUT);
+    else { const lx = r[0] + r[2] / 2, ly = r[1] + r[3] / 2 + 3; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly - 5, 5, PI, 0); ctx.stroke(); ctx.fillStyle = OUT; rr(lx - 7.5, ly - 5, 15, 11, 3); ctx.fill(); }
+  }
 }
+const worldRect = i => { const r = R_PLAY(), w = 86, g = 7, x0 = W / 2 - (4 * w + 3 * g) / 2; return [x0 + i * (w + g), r[1] + 96, w, 32]; };
+const R_MENU = () => { const r = R_AGAIN(); return [W / 2 - 62, r[1] + 68, 124, 36]; };
 const R_AGAIN = () => [W / 2 - 110, LB + 24 + 62 + 30 * 4 + 18 + (run && run.newBest ? 52 : 22), 220, 60];
 function drawResult() {
   drawCabinet();
@@ -834,13 +1039,14 @@ function drawResult() {
   panel(40, top + 62, W - 80, 30 * rows.length + 18, 16, '#ffffff');
   rows.forEach((r, i) => { const y = top + 62 + 24 + i * 30; spr(r[0], 66, y, 20); txt(r[1], 86, y + 1, 15, '#5b5b6e', 'left'); dtxt(r[2], W - 62, y + 1, 18, OUT, 'right'); });
   if (run.newBest) otxt('NEW BEST!', W / 2, top + 62 + 30 * rows.length + 42, 22, '#ffcf40', OUT, 5);
-  if (run.overT > 0.9) button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26);
+  if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('WORLDS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT); }
 }
 function drawLoading() { ctx.fillStyle = CAB; ctx.fillRect(0, 0, W, H); dtxt('LOADING', W / 2, H / 2, 22, '#ffffff'); }
 function drawMenuLane() {
   // the lane with the shooter standing guard and two zombies on the way
   ctx.save(); ctx.beginPath(); ctx.rect(0, LT, W, LB - LT); ctx.clip();
-  ctx.fillStyle = '#cfeffc'; ctx.fillRect(0, LT, W, LB - LT);
+  const BG = BGS[WORLDS[wi].bg];
+  ctx.fillStyle = WORLDS[wi].sky; ctx.fillRect(0, LT, W, LB - LT);
   if (BG) ctx.drawImage(BG, -4, LB - 320, W + 8, 320);
   shadow(hero.x, hero.y, 21); chr('hero_idle' + (Math.floor(time * 7) % 6), hero.x, hero.y, 74 / DATA.hero.height);
   const zs = [['zw', WALK8, 250, rowY(0), 62, 9], ['zb', WALK8, 318, rowY(2), 84, 7], ['zr', ['run0', 'run1', 'run2'], 366, rowY(1), 54, 10]];
@@ -853,12 +1059,13 @@ function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
   if (!ready) { drawLoading(); return; }
-  if (scr === 'menu') { drawMenuLane(); drawMenu(); drawHUD(); return; }
+  if (scr === 'menu') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); drawMenu(); drawHUD(); return; }
   drawLane();
   if (scr === 'over' && run.overT > 0.7) drawResult();
   else if (ph === 'draft') drawDraft();
   else { drawCabinet(); drawBoard(); drawSide(); drawHint(); }
   drawHUD(); drawFx();
+  if (run.wheel && scr === 'play') drawWheel();
   if (paused) { ctx.fillStyle = 'rgba(53,53,65,.72)'; ctx.fillRect(0, 0, W, H); otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff'); }
 }
 
@@ -868,10 +1075,14 @@ function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 
 function onDown(p, id) {
   if (hit(p, R_MUTE)) { toggleMute(); return; }
   if (!ready) return;
-  if (scr === 'menu') { if (hit(p, R_PLAY())) { sfx.ui(); startRun(); } return; }
+  if (scr === 'menu') {
+    if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
+    for (let i = 0; i < WORLDS.length; i++) if (save.unl[i] && hit(p, worldRect(i))) { save.start = i; setWorld(i); persist(); sfx.ui(); }
+    return;
+  }
   if (paused) { setPaused(false); return; }
   if (scr === 'play' && hit(p, R_PAUSE)) { setPaused(true); return; }
-  if (scr === 'over') { if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); startRun(); } return; }
+  if (scr === 'over') { if (run.overT > 0.9 && hit(p, R_AGAIN())) { sfx.ui(); startRun(); } else if (run.overT > 0.9 && hit(p, R_MENU())) { sfx.ui(); scr = 'menu'; } return; }
   if (ph === 'draft') { for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
   if (p.y < LB) return;
   input.touch = {id, x0: p.x, y0: p.y, ax: 0, ay: 0, lx: p.x, ly: p.y, moved: false, t0: performance.now(), hist: [[performance.now(), p.x, p.y]]};
@@ -940,6 +1151,7 @@ window.__bs = {
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
   set manual(v) { manual = v; }, step(dt) { update(dt); }, draw,
+  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU,
   COLS, PIECES, UPG, input, startRun, pickCard, tryMove, tryRotate, softStep, hardDrop, fits, cellsOf, cardRect, onDown, onMove, onUp, hurtHero, spawnZombie, R_PLAY, R_AGAIN,
 };
 })();
