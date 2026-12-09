@@ -94,7 +94,7 @@ node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 
 Every sprite and sound comes from a CC0 Kenney pack; the two fonts are OFL. `site/assets/provenance.json` lists the source and licence of each file. The zombies are Kenney Toon Characters with recoloured clothing, the shooter is Kenney Blocky Characters holding a Blaster Kit toy blaster.
 
-The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are poses set by hand on the same rig (`tools/make_dances.py` writes `render/job_dance.json`), with each arm split at the elbow by `render/page.html` so it can bend. They are common social dance moves and gestures, posed from scratch; none is traced from another game's animation, and none carries a name or music.
+The super-power objects that are not pack sprites (abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave) are built from boxes and prisms in `render/page.html` and rendered with the shooter's lighting, so they share his blocky look. The abominable snowman reuses the Blocky Characters rig in plain white with a face, fangs, horns, fists and feet added. The dances are poses set by hand on the same rig (`tools/make_dances.py` writes `render/job_dance.json`), with each arm split at the elbow and each leg at the knee by `render/page.html` so they can bend. They are common social dance moves and gestures, posed from scratch; none is traced from another game's animation, and none carries a name or music.
 
 Rebuilding the atlas needs the packs checked out (the build used github.com/AAyberkU/game-assets) and three sets of renders:
 
@@ -116,4 +116,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 4. Ranked wheel: nineteen super powers in five ranks, equal wedges with a hidden weighting towards the low ranks; one super-spin block on the board at a time.
 5. Nine-wide board with shapes of three, four and five blocks; ad adapter with rewarded revive, golden spin and new cards; Remove ads switch.
 6. Coins: 10-coin boost refresh, bank and shop. Blocky 3D renders for the super-power objects, with the abominable snowman in place of the snowman. The shooter dances when he has nothing to fire.
-7. Elbows for the shooter and eight dance loops.
+7. Elbows and knees for the shooter, and eight dance loops.

@@ -21,7 +21,7 @@ function flat(obj) {
   });
 }
 
-// Elbows: cut a limb mesh at local height yE. The upper part stays on the node, the lower part becomes a child hinged at the cut,
+// Elbows and knees: cut a limb mesh at local height yE. The upper part stays on the node, the lower part becomes a child hinged at the cut,
 // with a block of the limb's own colour filling the joint. Anything the limb was carrying (the blaster) moves to the lower part.
 function splitLimb(mesh, yE, name) {
   const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
@@ -96,6 +96,7 @@ window.renderSet = async function (cfg) {
   }
   const fore = [];
   if (root && cfg.elbows) for (const n of ['left', 'right']) { const a = root.getObjectByName('arm-' + n); if (a) fore.push(splitLimb(a, cfg.elbows, 'forearm-' + n)); }
+  if (root && cfg.knees) for (const n of ['left', 'right']) { const l = root.getObjectByName('leg-' + n); if (l) fore.push(splitLimb(l, cfg.knees, 'shin-' + n)); }
   if (cfg.prop) {
     const pg = await load(cfg.prop.url); const p = pg.scene; flat(p);
     p.rotation.set(...(cfg.prop.rot || [0, 0, 0]).map(d => d * Math.PI / 180)); p.scale.setScalar(cfg.prop.scale ?? 1);
