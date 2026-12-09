@@ -42,7 +42,7 @@ window.botRun = function (pace, mistake, maxT) {
     if (run.wave !== lastWave) { lastWave = run.wave; log.push({ w: run.wave, t: Math.round(t), hp: Math.round(run.hp), ammo: run.ammo, lines: run.lines, placed: run.placed }); }
     const p = run.piece;
     if (p && p !== cur) { cur = p; due = t + pace * (0.7 + Math.random() * 0.6); }
-    if (p && t >= due && !run.clearing && run.holdT <= 0 && run.ammo === 0) { if (window.botPlace(mistake) && run.piece !== p) cur = null; }
+    if (p && t >= due && !run.clearing && run.holdT <= 0 && (run.ammo === 0 || bs.turboOn())) { if (window.botPlace(mistake) && run.piece !== p) cur = null; }
   }
   const run = bs.run;
   return { wave: run.wave, t: Math.round(t), hp: Math.round(run.hp), kills: run.kills, lines: run.lines, placed: run.placed, coins: run.coins, zeroPct: Math.round(zeroT / t * 100), jams: run.jams || 0, over: bs.scr === 'over', won: !!run.won, upg: run.upg, log };

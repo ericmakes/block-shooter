@@ -25,7 +25,7 @@ const FAR = '[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":9999
       window.T = {
         // empty the lane and the queue so the wave under way counts as cleared, then run on to the pick of a boost
         clearWave() { bs.zombies.length = 0; bs.run.spawnList.length = 0; bs.run.ammo = 0; bs.run.specials.length = 0; let k = 0; while (bs.ph === 'play' && bs.scr === 'play' && k++ < 600) { bs.zombies.length = 0; bs.step(1 / 60); } k = 0; while (bs.ph === 'clear' && k++ < 600) bs.step(1 / 60); return bs.ph; },
-        pick() { let k = 0; while (bs.ph === 'draft' && bs.run.phT < 0.5 && k++ < 120) bs.step(1 / 60); bs.pickCard(0); },
+        pick() { let k = 0; while (bs.ph === 'draft' && bs.run.phT < 0.5 && k++ < 120) bs.step(1 / 60); bs.run.cards[0] = bs.UPG.find(u => u.id === 'push'); bs.pickCard(0); },      // never the dart crate: its charge would change the next wave
         tap(r) { if (typeof r === 'function') r = r(); bs.onDown({ x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }, 1); bs.onUp({ x: r[0] + r[2] / 2, y: r[1] + r[3] / 2 }, 1); },
         steps(s) { for (let i = 0; i < Math.round(s * 60); i++) { bs.adTick(1 / 60); bs.step(1 / 60); } },
       };

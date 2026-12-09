@@ -141,7 +141,7 @@ const SHOP = [
   {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [50, 150, 400, 800, 1400], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
   {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [40, 120, 300, 600, 1000], desc: l => 'Start with ' + 10 * l + ' darts'},
   {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [60, 150, 350, 700, 1200], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
-  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [2000], desc: l => 'Blocks fall while he shoots, 3 waves a go'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [6000], desc: l => 'Blocks always fall while he shoots'},
 ];
 const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
 // Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
@@ -161,19 +161,13 @@ function tapPremium() {
   if (save.premium) return;
   try { Promise.resolve(ADS.bridge().purchasePremium()).then(ok => { if (ok === true) { setPremium(true); sfx.pick(); } }, () => {}); } catch (e) {}
 }
-// Turbo Mode: for TURBO_WAVES waves the board does not wait for the blaster, so blocks keep falling while he fires. It is
-// started from the button under FIRING and lasts until that many waves have been cleared, counting the one it was started
-// in; then it recharges for TURBO_CD seconds of play.
-const TURBO_WAVES = 3, TURBO_CD = 60;
+// Turbo: while it is on the board does not wait for the blaster, so blocks keep falling while he fires. It is earned in play:
+// every tenth clear in a row (streak x10, x20 and so on) switches it on until the wave under way is cleared, or, between
+// waves, until the next one is. Turbo Mode from the shop, or Premium, keeps it on always.
+const TURBO_STREAK = 10;
 function turboOwned() { return shopLv('turbo') > 0; }
-function turboShown() { return scr === 'play' && (ph === 'play' || ph === 'clear') && !paused && run.hp > 0 && !run.wheel && run.wheelQ === 0 && run.goldQ === 0 && !run.clearing && volley(); }
-function turboStart() {
-  if (!turboOwned() || scr !== 'play' || run.hp <= 0 || run.turbo > 0 || run.turboCd > 0) { play('deny', 0.5); return false; }
-  run.turbo = TURBO_WAVES; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.2); return true;
-}
-function turboTick(dt) {
-  if (run.turbo <= 0 && run.turboCd > 0) run.turboCd = Math.max(0, run.turboCd - dt);
-}
+function turboOn() { return !!run && (turboOwned() || run.turbo > 0); }
+function turboEarn() { if (turboOn()) return; run.turbo = 1; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.3); buzz([20, 30, 20, 30, 40]); }
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
   if (lv >= it.max || save.bank < it.price[lv]) { play('deny', 0.5); return false; }
@@ -456,7 +450,7 @@ function startRun(mode) {
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
-    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboCd: 0, rerolled: false, backPh: 'play', backT: 0,
+    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, rerolled: false, backPh: 'play', backT: 0,
     first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
     maxRows: 0, perfects: 0, spUsed: 0, wheels: 0, won: 0, boosted: false, boostSeen: false, goalCoins: 0, stamp: null, daily: mode === 'daily', seed: 0,
   };
@@ -546,10 +540,10 @@ function spawnPiece() {
 function grounded() { const p = run.piece; return p && !fits(p, p.rot, p.x, p.y + 1); }
 function nudgeLock() { if (grounded() && run.lockMoves < 12) { run.lockT = 0; run.lockMoves++; } }
 // Turn rule: while the blaster has anything to fire (darts, special ammo, ammo still flying up to it, shots in the air), the board waits.
-// The wheel always stops the board. Turbo Mode lifts the rest of the rule while it lasts.
+// The wheel always stops the board. Turbo lifts the rest of the rule while it is on.
 function volley() {
   if (run.wheel || run.wheelQ > 0 || run.goldQ > 0) return true;
-  if (run.turbo > 0) return false;
+  if (turboOn()) return false;
   return run.ammo > 0 || run.specials.length > 0 || flyers.length > 0 || shots.length > 0 || !!run.sup || run.supQ.length > 0;
 }
 function canAct() { return scr === 'play' && ph !== 'draft' && ph !== 'revive' && !paused && !ADS.busy && run.piece && !run.clearing && !volley(); }
@@ -584,6 +578,7 @@ function lockPiece(hard) {
   const rows = []; for (let r = 0; r < ROWS; r++) if (run.grid[r].every(c => c)) rows.push(r);
   if (rows.length) {
     run.streak++; run.miss = 0; if (run.streak > run.streakBest) run.streakBest = run.streak;
+    if (run.streak % TURBO_STREAK === 0) turboEarn();
     if (run.first && save.stat.first < 0) save.stat.first = Math.round(run.t * 10) / 10;
     run.clearing = {rows, t: 0}; sfx.line(rows.length, run.streak); for (const r of rows) stars(BX + COLS * CELL / 2, BY + r * CELL + CELL / 2, 5, 220, 15, COLS * CELL * 0.45);
   } else { if (run.streak > 0 && ++run.miss > STREAK_GRACE) { run.streak = 0; run.miss = 0; } spawnPiece(); }   // a streak outlives two shapes that clear nothing
@@ -712,7 +707,7 @@ function spawnZombie(k) {
 }
 function waveClear() {
   if (run.hp <= 0) return;
-  if (run.turbo > 0 && --run.turbo === 0) run.turboCd = TURBO_CD;      // one of Turbo's waves is used up
+  run.turbo = 0;      // Turbo that was earned ends with the wave
   ph = 'clear'; run.phT = 0; run.ha = {k: 'cheer', t: 0}; sfx.clear(); setBanner('WAVE CLEARED!', '#ffcf40', 1.3);
   if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 12); bump.hp = 1; }
   if (shopLv('bonus')) addCoins(hero.x + 14, hero.y - 56, 2 * shopLv('bonus'));
@@ -1057,7 +1052,7 @@ function update(dt) {
   if ((run.wheelQ > 0 || run.goldQ > 0) && !run.clearing) { startWheel(); return; }
   if (ph === 'clear') { run.phT += dt; boardUpdate(dt); battleUpdate(dt); if (run.phT > 1.5) { if (run.won === 1) { run.won = 2; ph = 'win'; run.phT = 0; run.ha = {k: 'cheer', t: 0}; input.left = input.right = input.down = false; input.touch = null; } else openDraft(); } return; }
   if (run.goldSeen !== visit() && goldReady()) { run.goldSeen = visit(); statAd('golden-spin', 0); }
-  turboTick(dt); boardUpdate(dt); if (scr !== 'play') return;
+  boardUpdate(dt); if (scr !== 'play') return;
   if (run.first && run.placed === 0) return;      // a new player's first wave waits for the first shape to land
   battleUpdate(dt);
 }
@@ -1404,7 +1399,7 @@ function drawBoard() {
     ctx.save(); if (run.miss > 0) ctx.globalAlpha = 0.55;
     dtxt('STREAK', x0, y0 + 4.5, 10, '#dfe2ff', 'left');
     for (let i = 0; i < STREAK_PIPS; i++) { ctx.fillStyle = i < lit ? '#9be7ff' : 'rgba(255,255,255,.2)'; rr(x0 + 44 + i * 12, y0, 9.5, 8, 3); ctx.fill(); }
-    if (run.streak >= 2) dtxt('x' + run.streak, x0 + 44 + STREAK_PIPS * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
+    if (run.streak >= 2) dtxt('x' + run.streak + (turboOn() ? '' : ' / ' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK), x0 + 44 + STREAK_PIPS * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
     ctx.restore();
   }
   if (scr === 'play' && save.goals.length) {      // the run's goals, at the other end of the rim: a dot each, lit when met
@@ -1450,34 +1445,22 @@ function drawBoard() {
       spr('ic_dart', cx - 38, cy + 1, 19, {rot: 0.5}); dtxt(String(left), cx + 12, cy + 2, Math.round(32 * (1 + bump.ammo * 0.06)), OUT);
       sp.forEach((k, i) => sprH(SPECIAL[k].icon, cx + (i - (sp.length - 1) / 2) * 26, cy + 50, 22));
     }
-    drawTurboButton();
+    drawTurboHint();
   }
-  if (scr === 'play' && run.turbo > 0) {      // Turbo running: waves left, across the top of the board
-    const w = 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = clamp(run.turbo / TURBO_WAVES, 0, 1), low = false;
+  if (scr === 'play' && turboOn()) {      // Turbo is on: a bar across the top of the board
+    const w = turboOwned() ? 96 : 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = 1, low = false;
     ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(x, y + 3, w, 24, 12); ctx.fill(); ctx.fillStyle = low ? '#ffffff' : CREAM; rr(x, y, w, 24, 12); ctx.fill();
     ctx.save(); rr(x, y, w, 24, 12); ctx.clip(); ctx.fillStyle = '#ffcf40'; ctx.fillRect(x, y, w * u, 24); ctx.restore();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(x, y, w, 24, 12); ctx.stroke();
-    sprH('ic_bolt', x + 16, y + 12, 17); dtxt('TURBO  ' + run.turbo + (run.turbo === 1 ? ' wave' : ' waves'), x + w / 2 + 8, y + 13, 13, OUT);
+    sprH('ic_bolt', x + 16, y + 12, 17); dtxt(turboOwned() ? 'TURBO' : 'TURBO  this wave', x + w / 2 + 8, y + 13, 13, OUT);
   }
 }
-const R_TURBO = () => { const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118); return [cx - 74, cy + 72, 148, 44]; };
-function drawTurboButton() {
-  if (!turboShown()) return; const r = R_TURBO(), cx = r[0] + r[2] / 2, cy = r[1] + r[3] / 2;
-  if (!turboOwned()) {                        // not owned: a quiet reminder that it exists
-    ctx.globalAlpha = 0.7; ctx.fillStyle = '#d9dcef'; rr(cx - 52, cy - 13, 104, 26, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx - 34, cy - 3, 3.6, PI, 0); ctx.stroke(); ctx.fillStyle = OUT; rr(cx - 39.5, cy - 3, 11, 8, 2.5); ctx.fill();
-    dtxt('TURBO', cx + 8, cy + 1, 12.5, '#6b6b82'); ctx.globalAlpha = 1; return;
-  }
-  const ready = run.turboCd <= 0, pop = ready && !CALM ? 1 + 0.03 * Math.sin(time * 6) : 1;
-  ctx.save(); ctx.translate(cx, cy); ctx.scale(pop, pop); ctx.translate(-cx, -cy);
-  ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(r[0], r[1] + 4, r[2], r[3], 14); ctx.fill();
-  ctx.fillStyle = ready ? '#ffcf40' : '#d9dcef'; rr(r[0], r[1], r[2], r[3], 14); ctx.fill();
-  if (!ready) { ctx.save(); rr(r[0], r[1], r[2], r[3], 14); ctx.clip(); ctx.fillStyle = '#f3e3a6'; ctx.fillRect(r[0], r[1], r[2] * (1 - run.turboCd / TURBO_CD), r[3]); ctx.restore(); }
-  ctx.strokeStyle = OUT; ctx.lineWidth = 3; rr(r[0], r[1], r[2], r[3], 14); ctx.stroke();
-  sprH('ic_bolt', r[0] + 24, cy, 26, {alpha: ready ? 1 : 0.5});
-  if (ready) { dtxt('TURBO', cx + 10, cy - 6, 17, OUT); txt('keep playing ' + TURBO_WAVES + ' waves', cx + 10, cy + 11, 10.5, '#6b5a1e'); }
-  else { dtxt('TURBO', cx + 10, cy - 6, 15, '#8a8aa0'); txt('ready in ' + Math.ceil(run.turboCd) + ' s', cx + 10, cy + 11, 10.5, '#8a8aa0'); }
-  ctx.restore();
+// Under FIRING, while the board waits: how Turbo is earned.
+function drawTurboHint() {
+  if (turboOn() || !(scr === 'play' && (ph === 'play' || ph === 'clear') && run.hp > 0 && !run.wheel && run.wheelQ === 0 && run.goldQ === 0 && !run.clearing && volley())) return;
+  const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118) + 94, w = 172;
+  ctx.globalAlpha = 0.8; ctx.fillStyle = '#d9dcef'; rr(cx - w / 2, cy - 13, w, 26, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+  sprH('ic_bolt', cx - w / 2 + 16, cy, 15); dtxt('TURBO at streak x' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK, cx + 8, cy + 1, 12, '#5b5b6e'); ctx.globalAlpha = 1;
 }
 function drawSide() {
   const x = PX, y0 = BY - 5, w = PW;
@@ -1992,7 +1975,6 @@ function onDown(p, id) {
   if (ph === 'win') { if (run.phT > 0.6) { if (hit(p, R_WINGO())) winKeep(); else if (hit(p, R_WINEND())) { sfx.ui(); endRun(); } } return; }
   if (ph === 'draft') { if (hit(p, R_REFRESH())) { refreshBoosts(); return; } if (adRefresh() && hit(p, R_REROLL())) { askReroll(); return; } for (let i = 0; i < run.cards.length; i++) if (hit(p, cardRect(i))) { pickCard(i); return; } return; }
   if (p.y < LB) return;
-  if (turboShown() && hit(p, R_TURBO())) { turboStart(); return; }
   if (boostShown() && hit(p, R_BOOST())) { askBoost(); return; }
   if (goldReady() && hit(p, R_GOLD())) { askGold(); return; }
   input.touch = {id, x0: p.x, y0: p.y, ax: 0, ay: 0, lx: p.x, ly: p.y, moved: false, t0: performance.now(), hist: [[performance.now(), p.x, p.y]]};
@@ -2043,7 +2025,6 @@ addEventListener('keydown', e => {
   else if (scr === 'play' && ph === 'draft' && (k === '1' || k === '2' || k === '3')) pickCard(+k - 1);
   else if (k === 'p' || k === 'Escape') { if (scr === 'play') setPaused(!paused); else if (scr === 'shop' && k === 'Escape') scr = 'menu'; }
   else if (k === 'm') toggleMute();
-  else if (k === 't') { if (turboShown()) turboStart(); }
   else if (k === 'g') askGold();
   else if (k === 'c') askDouble();
   else if (k === 'b') askBoost();
@@ -2083,7 +2064,7 @@ window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS,
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
   STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
-  get HELP_ON() { return HELP_ON; }, set HELP_ON(v) { HELP_ON = v; }, get statsOpen() { return statsOpen; }, set statsOpen(v) { statsOpen = v; }, TURBO_WAVES, TURBO_CD, R_TURBO, turboStart, turboShown, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
+  get HELP_ON() { return HELP_ON; }, set HELP_ON(v) { HELP_ON = v; }, get statsOpen() { return statsOpen; }, set statsOpen(v) { statsOpen = v; }, TURBO_STREAK, turboOn, turboEarn, turboOwned, volley, setPremium, tapPremium, premiumOffer, premRect, R_PREMIUM, shopTabs, adFree, SKINS, MOVES, tabRect, lockRect, tapSkin, tapMove, ownsSkin, ownsMove, moveOn, danceSetup, needSkin, heroArt, get shopTab() { return shopTab; }, set shopTab(v) { shopTab = v; },
   skinReady(id) { return id === 'classic' || !!SKIN_IMG[id]; }, get DANCE_LIST() { return DANCE_LIST; }, get DANCE_DUR() { return DANCE_DUR; }, ZTYPE, dartTax, DART_TAX, freeDarts, get danceReady() { return !!ATLAS2; }, heroFrame, danceFrame, DATA, peekRect, SHOP, shopRect, R_SHOP, R_SHOPBACK, R_REFRESH, buyShop, refreshBoosts, set scr(v) { scr = v; }, startWheel, COMMON, RANK_W, ADS, adTick(dt) { ADS.tick(dt); }, R_REVIVE, R_NOREVIVE, R_GOLD, R_REROLL, R_NOADS, goldReady, visit, askGold, askRevive, askReroll,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get floats() { return floats; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
