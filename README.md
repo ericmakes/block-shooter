@@ -7,7 +7,7 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Turn rule: after a clear, no new shape comes down until every dart and special shot is spent.
 - Zombies keep walking while blocks fall. They queue in three rows and only the front one of each row bites.
 - An upgrade is picked after each wave. A boss arrives every fifth wave.
-- Every eighth shape carries a super-spin block. Clearing its row spins a wheel that lands on one of five super powers.
+- A super-spin block turns up every so often. Only one is on the board at a time (falling shape, next queue and stack all count), and after one is used the next cannot appear until the fifth shape after it. Clearing its row spins a wheel of ten ranked super powers.
 - The world changes every three waves: Backyard, Ice, Lava, Space, then round again. A world reached once can be picked as the start world on the menu.
 - If the board overflows, the blaster jams: the stack is wiped and the shooter loses 20 health.
 
@@ -15,12 +15,17 @@ Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space
 
 ## Super powers
 
-| World | On every wheel | Only in this world |
-|---|---|---|
-| Backyard | Mega Missile, Giant Charge, Big Gun (10 seconds of free rapid fire) | Bee Swarm, Boulder |
-| Ice | same three | Snowball (freezes what it hits), Blizzard (freezes everything) |
-| Lava | same three | Meteor Shower, Magma Wave (sets zombies burning) |
-| Space | same three | Laser Beam, Black Hole |
+Every wheel has ten wedges, two of each rank. A wedge's size is its chance, so the wheel leans towards the low ranks. Each rank's first super is on every wheel; the second depends on the world.
+
+| Rank | Chance per spin | On every wheel | Backyard | Ice | Lava | Space |
+|---|---|---|---|---|---|---|
+| 1 | 30% | Coin Shower (+30 coins), Dart Crate (+40 darts) | | | | |
+| 2 | 24% | Bubble Shield (12 seconds without bites), Big Gun (10 seconds of free rapid fire) | | | | |
+| 3 | 18% | Lightning (zaps every zombie on screen) | Bee Swarm | Snowball (freezes what it hits) | Magma Wave (sets zombies burning) | Laser Beam |
+| 4 | 15% | Mega Missile | Boulder | Blizzard (freezes everything) | Meteor Shower | Black Hole |
+| 5 | 12% | Giant Charge | Tornado (tosses zombies) | Giant Snowman (freezes) | Eruption (lava bombs, everything burns) | Flying Saucer (lifts zombies away) |
+
+Rank 1 and 2 have two supers on every wheel and none per world. The weights are `RANK_W` in the source, the gap between wheel blocks is `WHEEL_GAP`.
 
 ## Layout
 
@@ -55,6 +60,7 @@ The check scripts expect Playwright and Google Chrome. Paths at the top of each 
 ```
 node tools/test.js "$PWD/site" /tmp/shots shots        # screenshots of each screen
 node tools/test.js "$PWD/site" /tmp/bot bot 2.4 0.06 3  # balance bot: seconds per piece, mistake rate, runs
+node tools/worlds.js "$PWD/site" /tmp/worlds          # every super, the wheel odds, the one-wheel-block rule
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
 ```
@@ -70,3 +76,4 @@ Rebuilding the atlas needs the packs checked out (the build used github.com/AAyb
 1. Real-time version: blocks and zombies both run in real time; darts are stored in a clip.
 2. Turn rule: the board waits while each volley fires; zombies queue in rows.
 3. Super-spin wheel, eleven super powers, and the Ice, Lava and Space worlds.
+4. Ranked wheel: nineteen super powers in five ranks, weighted towards the low ranks; one super-spin block on the board at a time.

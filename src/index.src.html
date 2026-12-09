@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Block Shooter</title>
-<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Super-spin blocks spin a wheel of super powers such as a mega missile or a giant charge, and the game moves through backyard, ice, lava and space worlds. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
+<meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Super-spin blocks spin a wheel of ranked super powers, from a coin shower up to a tornado or flying saucer, and the game moves through backyard, ice, lava and space worlds. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
 <link rel="icon" href="data:,">
 <style>
 @font-face{font-family:"Lilita One";src:url(assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
@@ -79,22 +79,31 @@ const UPG = [
 
 // Worlds: each has its own lane art, cabinet colours and super-spin wheel. The world changes every three waves.
 const WORLDS = [
-  {id: 'yard', name: 'BACKYARD', bg: 'bg_lane', sky: '#cfeffc', cab: '#5b6092', hi: '#7277ad', lo: '#484c78', chip: '#7be08a', supers: ['missile', 'giant', 'gun', 'bees', 'boulder']},
-  {id: 'ice', name: 'ICE', bg: 'bg_ice', sky: '#bae0fa', cab: '#4f7da6', hi: '#6c9bc2', lo: '#3c6588', chip: '#a8e2ff', supers: ['missile', 'giant', 'gun', 'snowball', 'blizzard']},
-  {id: 'lava', name: 'LAVA', bg: 'bg_lava', sky: '#ff9258', cab: '#8a4d52', hi: '#a8656a', lo: '#6c393e', chip: '#ffa24d', supers: ['missile', 'giant', 'gun', 'meteors', 'magma']},
-  {id: 'space', name: 'SPACE', bg: 'bg_space', sky: '#141632', cab: '#4d4284', hi: '#695ca8', lo: '#3a3166', chip: '#c3adff', supers: ['missile', 'giant', 'gun', 'laser', 'hole']},
+  {id: 'yard', name: 'BACKYARD', bg: 'bg_lane', sky: '#cfeffc', cab: '#5b6092', hi: '#7277ad', lo: '#484c78', chip: '#7be08a', supers: ['bees', 'boulder', 'tornado']},
+  {id: 'ice', name: 'ICE', bg: 'bg_ice', sky: '#bae0fa', cab: '#4f7da6', hi: '#6c9bc2', lo: '#3c6588', chip: '#a8e2ff', supers: ['snowball', 'blizzard', 'snowman']},
+  {id: 'lava', name: 'LAVA', bg: 'bg_lava', sky: '#ff9258', cab: '#8a4d52', hi: '#a8656a', lo: '#6c393e', chip: '#ffa24d', supers: ['magma', 'meteors', 'eruption']},
+  {id: 'space', name: 'SPACE', bg: 'bg_space', sky: '#141632', cab: '#4d4284', hi: '#695ca8', lo: '#3a3166', chip: '#c3adff', supers: ['laser', 'hole', 'ufo']},
 ];
 const WAVES_PER_WORLD = 3;
-// Super powers won on the wheel. The first three are on every wheel; each world adds two of its own.
+// Super powers won on the wheel, ranked 1 (least cool) to 5 (coolest). COMMON is on every wheel; each world adds three of its own.
+// Every wheel has two wedges of each rank; wedges are sized by RANK_W, so the odds fall from 30% (rank 1) to 12% (rank 5).
 const SUPER = {
-  missile: {name: 'MEGA MISSILE', col: '#ff6b5a'}, giant: {name: 'GIANT CHARGE', col: '#ffcf40'}, gun: {name: 'BIG GUN', col: '#ff8a3c'},
-  bees: {name: 'BEE SWARM', col: '#ffd23c'}, boulder: {name: 'BOULDER', col: '#c8cede'}, snowball: {name: 'SNOWBALL', col: '#e6f6ff'}, blizzard: {name: 'BLIZZARD', col: '#8fd8ff'},
-  meteors: {name: 'METEOR SHOWER', col: '#ff9a3c'}, magma: {name: 'MAGMA WAVE', col: '#ff7a1a'}, laser: {name: 'LASER BEAM', col: '#6ef0ff'}, hole: {name: 'BLACK HOLE', col: '#b79cff'},
+  coins: {name: 'COIN SHOWER', col: '#ffd23c', rank: 1}, crate: {name: 'DART CRATE', col: '#ffb46b', rank: 1},
+  shield: {name: 'BUBBLE SHIELD', col: '#9be7ff', rank: 2}, gun: {name: 'BIG GUN', col: '#ff8a3c', rank: 2},
+  lightning: {name: 'LIGHTNING', col: '#ffe14d', rank: 3}, bees: {name: 'BEE SWARM', col: '#ffd23c', rank: 3}, boulder: {name: 'BOULDER', col: '#c8cede', rank: 4},
+  snowball: {name: 'SNOWBALL', col: '#e6f6ff', rank: 3}, magma: {name: 'MAGMA WAVE', col: '#ff7a1a', rank: 3}, laser: {name: 'LASER BEAM', col: '#6ef0ff', rank: 3},
+  missile: {name: 'MEGA MISSILE', col: '#ff6b5a', rank: 4}, giant: {name: 'GIANT CHARGE', col: '#ffcf40', rank: 5}, blizzard: {name: 'BLIZZARD', col: '#8fd8ff', rank: 4},
+  meteors: {name: 'METEOR SHOWER', col: '#ff9a3c', rank: 4}, hole: {name: 'BLACK HOLE', col: '#b79cff', rank: 4},
+  tornado: {name: 'TORNADO', col: '#d3dbec', rank: 5}, snowman: {name: 'GIANT SNOWMAN', col: '#ffffff', rank: 5}, eruption: {name: 'ERUPTION', col: '#ff7a1a', rank: 5}, ufo: {name: 'FLYING SAUCER', col: '#9be7ff', rank: 5},
 };
+const COMMON = ['coins', 'crate', 'shield', 'gun', 'lightning', 'missile', 'giant'];
+const RANK_W = [0, 5, 4, 3, 2.5, 2], RANK_COL = ['', '#b9c2d8', '#7be08a', '#6ec8ff', '#b79cff', '#ffcf40'];
+const WHEEL_GAP = 5;   // a new wheel block cannot show up until the fifth shape after the last one was used
 // supers that sweep along the lane from the left: speed, reach, damage, knockback, and what they leave behind
 const SWEEP = {
   giant: {sp: 300, w: 40, dmg: 140, kb: 170}, boulder: {sp: 250, w: 36, dmg: 170, kb: 90},
   snowball: {sp: 230, w: 38, dmg: 100, kb: 60, freeze: 4.5}, magma: {sp: 210, w: 34, dmg: 90, kb: 30, burn: 6},
+  tornado: {sp: 190, w: 46, dmg: 260, kb: 0, toss: 0.9}, snowman: {sp: 170, w: 46, dmg: 240, kb: 40, freeze: 5},
 };
 const WHEEL_COLS = ['#ff6b5a', '#ffcf40', '#5ad16e', '#6ec8ff', '#b79cff', '#ff8a3c'];
 const WHEEL_SPIN = 2.3, WHEEL_SHOW = 1.1;
@@ -199,7 +208,7 @@ function startRun() {
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
     spawnList: [], spawnT: 0, gap: 3, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
-    supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0,
+    supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
   };
   setWorld(run.w0);
   for (let i = 0; i < 3; i++) run.queue.push(makeNext());
@@ -218,16 +227,25 @@ function fits(p, rot, x, y) {
   for (const [cx, cy] of cellsOf(p, rot, x, y)) { if (cx < 0 || cx >= COLS || cy >= ROWS) return false; if (cy >= 0 && run.grid[cy][cx]) return false; }
   return true;
 }
+// only one super-spin block may be on screen (falling shape, next queue or stack) at a time
+function wheelOnScreen() {
+  if (run.wheel || run.wheelQ > 0) return true;
+  if (run.piece && run.piece.sp && run.piece.sp.k === 9) return true;
+  if (run.incoming && run.incoming.sp && run.incoming.sp.k === 9) return true;
+  for (const q of run.queue) if (q.sp && q.sp.k === 9) return true;
+  for (const row of run.grid) for (const c of row) if (c && c.sp === 9) return true;
+  return false;
+}
 function makeNext() {
   if (!run.bag.length) run.bag = shuffle([0, 1, 2, 3, 4, 5, 6]);
   run.count++;
   let sp = null;
-  if (run.count % 8 === 0) sp = {i: irnd(4), k: 9};   // every eighth shape carries a super-spin block
+  if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && Math.random() < 0.35) sp = {i: irnd(4), k: 9};   // a super-spin block, every so often
   else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(4), k: run.spCycle.pop()}; }   // every third shape carries special ammo
   return {t: run.bag.pop(), sp};
 }
 function spawnPiece() {
-  const nx = run.queue.shift(); run.queue.push(makeNext());
+  run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null;
   const d = PIECES[nx.t];
   const p = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp};
   run.piece = p; run.dropT = 0; run.lockT = 0; run.lockMoves = 0;
@@ -291,13 +309,14 @@ function finishClear() {
 // the board overflowed: the blaster jams, the stack crumbles, the shooter takes a knock
 function jam() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell) debris.push({s: 'blk_grey', x: BX + c * CELL + CELL / 2, y: BY + r * CELL + CELL / 2, vx: rnd(-70, 70), vy: rnd(-260, -60), rot: 0, vr: rnd(-5, 5), t: -rnd(0, 0.12)}); }
+  if (run.grid.some(r => r.some(c => c && c.sp === 9))) run.wheelMark = run.spawned;   // a wheel block lost in the jam counts as used
   run.jams = (run.jams || 0) + 1; run.grid = emptyGrid(); run.holdT = 0.9; run.dropT = 0; run.lockT = 0;
   if (run.piece) { const d = PIECES[run.piece.t]; run.piece.x = Math.floor((COLS - d.n) / 2); run.piece.y = d.n === 4 ? -1 : 0; run.piece.rot = 0; }
   else spawnPieceQuiet();
   sfx.jam(); setBanner('JAMMED!', '#ff7a59', 1.1); if (!CALM) shake = 8;
   hurtHero(20);
 }
-function spawnPieceQuiet() { const nx = run.queue.shift(); run.queue.push(makeNext()); const d = PIECES[nx.t]; run.piece = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp}; }
+function spawnPieceQuiet() { run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null; const d = PIECES[nx.t]; run.piece = {t: nx.t, rot: 0, x: Math.floor((COLS - d.n) / 2), y: d.n === 4 ? -1 : 0, sp: nx.sp}; }
 function boardUpdate(dt) {
   if (run.clearing) { run.clearing.t += dt; if (run.clearing.t >= CLEAR_T) finishClear(); return; }
   if (volley()) { run.waited = true; return; }
@@ -452,6 +471,14 @@ function startSuper(k) {
   } else if (k === 'meteors') s.dur = 2.6;
   else if (k === 'laser') { s.dur = 3; play('crit', 0.7, 0.7); }
   else if (k === 'hole') { s.dur = 3.6; s.hx = W * 0.68; s.hy = hero.y - 30; play('deny', 0.5, 0.6); }
+  else if (k === 'coins') { s.dur = 0.8; for (let i = 0; i < 3; i++) addCoins(hero.x + 50 + i * 26, hero.y - 80 - i * 8, 10); }
+  else if (k === 'crate') { s.dur = 0.5; for (let i = 0; i < 40; i++) flyers.push({k: 'dart', x0: hero.x + 64 + rnd(-18, 18), y0: LT + 30 + rnd(-10, 10), x1: hero.x + 6, y1: hero.y + 26, t: -i * 0.02, dur: 0.45}); }
+  else if (k === 'shield') { s.dur = 0.6; run.shieldT = 12; play('heal', 0.7); }
+  else if (k === 'lightning') {
+    s.dur = 0.6; s.bolts = []; play('crit', 0.8); play('blast', 0.5, 1.4); if (!CALM) shake = 8;
+    for (const z of zombies) if (!z.dead && z.x < W + 10) { s.bolts.push({x: z.x, y: z.y - z.h * 0.6}); damage(z, 80 * run.power, '#ffe14d'); if (!z.dead) z.frozen = Math.max(z.frozen, 1.2); }
+  } else if (k === 'eruption') { s.dur = 3; play('blast', 0.9, 0.7); if (!CALM) shake = 10; for (const z of zombies) if (!z.dead) z.burn = 6; }
+  else if (k === 'ufo') { s.dur = 6; s.x = -70; play('special', 0.6, 0.6); }
 }
 function megaBoom(x, y) {
   booms.push({x, y: y - 30, t: 0, dur: 0.55, size: 390}); booms.push({x: x - 70, y: y - 10, t: -0.08, dur: 0.45, size: 200}); booms.push({x: x + 76, y: y - 16, t: -0.14, dur: 0.45, size: 220});
@@ -464,7 +491,7 @@ function superUpdate(dt) {
     s.x += SW.sp * dt;
     for (const z of zombies) if (!z.dead && !s.seen[z.id] && Math.abs(z.x - s.x) < SW.w) {
       s.seen[z.id] = 1; damage(z, SW.dmg * P, SUPER[s.k].col); sfx.hit(); if (!CALM) shake = Math.max(shake, 4);
-      if (!z.dead) { z.kb = Math.max(z.kb, SW.kb * (ZTYPE[z.k].boss ? 0.3 : 1)); if (SW.freeze) z.frozen = Math.max(z.frozen, SW.freeze); if (SW.burn) z.burn = SW.burn; }
+      if (!z.dead) { z.kb = Math.max(z.kb, SW.kb * (ZTYPE[z.k].boss ? 0.3 : 1)); if (SW.freeze) z.frozen = Math.max(z.frozen, SW.freeze); if (SW.burn) z.burn = SW.burn; if (SW.toss && !ZTYPE[z.k].boss) z.toss = SW.toss; }
     }
     done = s.x > W + 90;
   } else if (s.k === 'missile') {
@@ -494,19 +521,38 @@ function superUpdate(dt) {
     for (const z of zombies) if (!z.dead && z.x < W + 20) { z.x += clamp(s.hx - z.x, -1, 1) * 70 * dt * (ZTYPE[z.k].boss ? 0.3 : 1); z.frozen = Math.max(z.frozen, 0.1); }
     if (s.acc >= 0.5) { s.acc -= 0.5; for (const z of zombies) if (!z.dead && Math.abs(z.x - s.hx) < 150) damage(z, 30 * P, '#b79cff'); }
     if (s.t >= s.dur) { for (const z of zombies) if (!z.dead && Math.abs(z.x - s.hx) < 130) damage(z, 70 * P, '#b79cff'); stars(s.hx, s.hy, 10, 260, 18); sfx.bomb(); done = true; }
-  }
+  } else if (s.k === 'eruption') {
+    s.next -= dt;
+    if (s.n < 16 && s.next <= 0) {
+      s.next = 0.17; s.n++; const live = zombies.filter(z => !z.dead && z.x < W), z = live.length && s.n % 3 ? live[irnd(live.length)] : null;
+      const tx = z ? z.x : rnd(120, W - 20), ty = z ? z.y - 8 : rowY(irnd(3));
+      shots.push({k: 'lob', x0: 300, y0: LB - 200, x1: tx, y1: ty, x: 300, y: LB - 200, t: 0, dur: 0.75});
+    }
+    done = s.n >= 16 && s.t > s.dur;
+  } else if (s.k === 'ufo') {
+    s.x += 110 * dt;
+    for (const z of zombies) if (!z.dead && !s.seen[z.id] && Math.abs(z.x - s.x) < 30) {
+      s.seen[z.id] = 1;
+      if (ZTYPE[z.k].boss) damage(z, 400 * P, '#9be7ff'); else { z.abduct = true; z.hp = 0; kill(z); }
+    }
+    done = s.x > W + 80;
+  } else done = s.t >= (s.dur || 0.6);
   if (done) run.sup = null;
 }
-// the super-spin wheel: spins by itself, lands on one of the world's five supers
+// the super-spin wheel: spins by itself; wedge size follows rank, so low ranks come up most
 function startWheel() {
-  run.wheelQ--; const set = WORLDS[wi].supers, seg = TAU / set.length, idx = irnd(set.length), a0 = rnd(0, TAU);
-  let a1 = -PI / 2 - (idx + 0.5) * seg; while (a1 < a0 + TAU * 3) a1 += TAU;   // the middle of the winning wedge stops under the pointer
-  run.wheel = {t: 0, set, idx, a0, a1, last: 0, landed: false}; sfx.card();
+  run.wheelQ--; run.wheelMark = run.spawned;
+  const set = shuffle(COMMON.concat(WORLDS[wi].supers)), wts = set.map(k => RANK_W[SUPER[k].rank]), tot = wts.reduce((a, b) => a + b, 0);
+  let acc = 0; const arcs = wts.map(w => { const a = acc; acc += w / tot * TAU; return [a, acc]; });
+  let r = Math.random() * tot, idx = 0; while (idx < set.length - 1 && r >= wts[idx]) { r -= wts[idx]; idx++; }
+  const a0 = rnd(0, TAU), land = arcs[idx][0] + (arcs[idx][1] - arcs[idx][0]) * rnd(0.2, 0.8);
+  let a1 = -PI / 2 - land; while (a1 < a0 + TAU * 3) a1 += TAU;   // the landing point of the winning wedge stops under the pointer
+  run.wheel = {t: 0, set, arcs, idx, a0, a1, last: 0, landed: false}; sfx.card();
 }
 function wheelAngle() { const w = run.wheel, u = clamp(w.t / WHEEL_SPIN, 0, 1); return w.a0 + (w.a1 - w.a0) * (1 - Math.pow(1 - u, 3)); }
 function wheelUpdate(dt) {
   const w = run.wheel; w.t += dt;
-  const tick = Math.floor(wheelAngle() / (TAU / w.set.length));
+  const tick = Math.floor(wheelAngle() / (TAU / 12));
   if (w.t < WHEEL_SPIN && tick !== w.last) { w.last = tick; play('tick', 0.5, 1.2, 0.03); }
   if (!w.landed && w.t >= WHEEL_SPIN) { w.landed = true; play('star', 0.8); play('special', 0.6); if (!CALM) shake = 4; }
   if (w.t >= WHEEL_SPIN + WHEEL_SHOW) { run.supQ.push(w.set[w.idx]); run.wheel = null; }
@@ -526,20 +572,21 @@ function battleUpdate(dt) {
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i], T = ZTYPE[z.k];
     if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 5);
-    if (z.dead) { z.dt += dt; if (z.dt < 0.28) z.x += 46 * dt; if (z.dt > 0.95) zombies.splice(i, 1); continue; }
+    if (z.dead) { z.dt += dt; if (z.dt < 0.28 && !z.abduct) z.x += 46 * dt; if (z.dt > 0.95) zombies.splice(i, 1); continue; }
     if (z.burn > 0) { z.burn -= dt; z.burnAcc += 6 * run.power * dt; if (z.burnAcc >= 3) { const d = Math.floor(z.burnAcc); z.burnAcc -= d; damage(z, d, '#ff9a3c'); if (z.dead) continue; } }
     if (z.kb > 0) { z.x = Math.min(W + 20, z.x + z.kb * dt); z.kb = Math.max(0, z.kb - 320 * dt); }
     if (z.frozen > 0) { z.frozen -= dt; continue; }
+    if (z.toss > 0) { z.toss -= dt; continue; }
     z.at += dt;
     const stopX = hero.x + 30 + z.h * 0.2;
-    if (z.swing > 0) { z.swing -= dt; if (!z.bit && z.swing <= 0.16) { z.bit = true; if (z.x <= stopX + 8) { hurtHero(z.dmg); sfx.bite(); } } continue; }
+    if (z.swing > 0) { z.swing -= dt; if (!z.bit && z.swing <= 0.16) { z.bit = true; if (z.x <= stopX + 8) { if (run.shieldT > 0) { stars(hero.x + 30, hero.y - 40, 2, 120, 10); play('ui', 0.5, 0.8, 0.1); } else { hurtHero(z.dmg); sfx.bite(); } } } continue; }
     const lim = Math.max(stopX, z.lim);
     if (z.x > lim + 0.5) { z.x = Math.max(lim, z.x - (z.x > W - 22 ? Math.max(z.sp, 75) : z.sp) * dt); z.state = 'walk'; if (z.x <= stopX) { z.state = 'attack'; z.atkT = 0.25; } }
     else if (z.x <= stopX + 0.5) { if (z.state !== 'attack') { z.state = 'attack'; z.atkT = 0.25; } z.atkT -= dt; if (z.atkT <= 0) { z.atkT = 1.45; z.swing = 0.36; z.bit = false; } }
     else z.state = 'wait';
   }
   // the shooter
-  run.fireT -= dt; run.spT -= dt; if (run.hurtT > 0) run.hurtT -= dt;
+  run.fireT -= dt; run.spT -= dt; if (run.hurtT > 0) run.hurtT -= dt; if (run.shieldT > 0) run.shieldT -= dt;
   run.ha.t += dt; if (run.ha.k === 'shoot' && run.ha.t > 0.19) run.ha = {k: 'idle', t: 0};
   if (run.hp > 0 && ph !== 'draft') {
     if (run.specials.length && run.spT <= 0) { const t = pickTarget(true); if (t) { fireSpecial(run.specials.shift(), t); run.spT = 0.45; run.fireT = Math.max(run.fireT, 0.18); } }
@@ -573,10 +620,10 @@ function battleUpdate(dt) {
       s.t += dt; const u = Math.min(1, s.t / s.dur);
       s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - Math.sin(u * PI) * 56;
       if (u >= 1) { shots.splice(i, 1); explode(s.x1, s.y1); }
-    } else if (s.k === 'meteor') {
-      s.t += dt; const u = Math.min(1, s.t / s.dur);
-      s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u;
-      if (u >= 1) { shots.splice(i, 1); explode(s.x1, s.y1, 58, 70); }
+    } else if (s.k === 'meteor' || s.k === 'lob') {
+      s.t += dt; const u = Math.min(1, s.t / s.dur), lob = s.k === 'lob';
+      s.x = s.x0 + (s.x1 - s.x0) * u; s.y = s.y0 + (s.y1 - s.y0) * u - (lob ? Math.sin(u * PI) * 90 : 0);
+      if (u >= 1) { shots.splice(i, 1); explode(s.x1, s.y1, lob ? 60 : 58, lob ? 85 : 70); }
     } else if (s.k === 'fire') {
       s.x += s.vx * dt; s.rot += dt * 14;
       for (const z of zombies) if (!z.dead && !s.seen[z.id] && Math.abs(z.x - s.x) < 16) { s.seen[z.id] = 1; damage(z, 26 * run.power, '#ff9a3c'); if (!z.dead) { z.burn = 4; } sfx.hit(); }
@@ -688,7 +735,7 @@ function heroFrame() {
 }
 function zFrame(z) {
   const T = ZTYPE[z.k], fam = T.fam;
-  if (z.dead) return fam + (z.dt < 0.28 ? '_fallDown' : '_down');
+  if (z.dead) return z.abduct ? fam + '_hit' : fam + (z.dt < 0.28 ? '_fallDown' : '_down');
   if (z.swing > 0) return fam + '_attack' + (z.swing > 0.24 ? 0 : z.swing > 0.12 ? 1 : 2);
   if (z.flash > 0.45) return fam + '_hit';
   if (scr === 'over' && fam === 'zw') return 'zw_cheer' + (Math.floor(z.at * 4) % 2);
@@ -700,12 +747,14 @@ function drawZombie(z) {
   const sc = z.h / DATA.zombieH, o = {flip: true};
   let y = z.y;
   if (z.dead) {
-    if (z.dt < 0.28) y -= Math.sin(z.dt / 0.28 * PI) * 16;
+    if (z.abduct) { y -= z.dt * 170; o.sx = o.sy = Math.max(0.05, 1 - z.dt * 1.05); }
+    else if (z.dt < 0.28) y -= Math.sin(z.dt / 0.28 * PI) * 16;
     else if (z.dt > 0.8) { const u = 1 - (z.dt - 0.8) / 0.15; o.sx = o.sy = Math.max(0.01, u); }
   } else if (z.frozen > 0) o.wash = ['#8fd8ff', 0.55];
   else if (z.flash > 0.05) o.wash = ['#ffffff', Math.min(0.6, z.flash)];
   else if (z.burn > 0) o.wash = ['#ff8a2a', 0.22 + (CALM ? 0 : 0.1 * Math.sin(time * 18 + z.id))];
-  if (!z.dead || z.dt < 0.8) shadow(z.x, z.y, z.h * 0.3);
+  if (!z.dead && z.toss > 0) y -= Math.sin((1 - z.toss / 0.9) * PI) * 64;
+  if ((!z.dead || z.dt < 0.8) && !z.abduct) shadow(z.x, z.y, z.h * 0.3);
   chr(zFrame(z), z.x, y, sc, o);
   if (ZTYPE[z.k].boss && !z.dead) spr('crown', z.x - z.h * 0.04, z.y - z.h * 0.98 + (CALM ? 0 : Math.sin(z.at * 4) * 1.5), z.h * 0.34, {rot: -0.12});
   if (z.burn > 0 && !z.dead) spr('ic_fire', z.x, z.y - z.h - 6, 13, {rot: CALM ? 0 : Math.sin(time * 9 + z.id) * 0.3});
@@ -732,10 +781,12 @@ function drawLane() {
     shadow(hero.x + fall * 0.2, hero.y, a.k === 'die' ? 21 + 22 * Math.min(1, a.t * 3) : 21);
     drawHeroAt(hero.x + fall, hy, heroFrame(), o);
     if (wi === 3 && a.k !== 'die') helmet(hero.x + 3, hy - 60, 17);
+    if (run.shieldT > 0 && a.k !== 'die' && (run.shieldT > 2 || Math.floor(time * 8) % 2)) helmet(hero.x + 4, hy - 36, 47);
   }
   // shots
   for (const s of shots) {
     if (s.k === 'dart') spr('dart', s.x, s.y, s.big ? 30 : 20, {rot: s.rot});
+    else if (s.k === 'lob') sprH('ic_fire', s.x, s.y, 28, {rot: s.t * 10});
     else if (s.k === 'meteor') { spr('sp_meteor', s.x, s.y, 30, {rot: s.t * 8}); spr('ic_fire', s.x - 12, s.y - 16, 16, {rot: -0.8}); }
     else if (s.k === 'bomb') spr('ic_bomb', s.x, s.y, 22, {rot: s.t * 9});
     else if (s.k === 'fire') spr('ic_fire', s.x, s.y, 26, {rot: s.rot});
@@ -795,6 +846,31 @@ function drawWheelIcon(x, y, r, rot) {
   ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, r * 0.16); ell(x, y, r, r); ctx.stroke();
   ctx.fillStyle = '#ffffff'; ell(x, y, r * 0.28, r * 0.28); ctx.fill(); ctx.lineWidth = Math.max(1, r * 0.1); ctx.stroke();
 }
+function drawBolt(x, y, s) {
+  const p = [[0.1, -0.5], [-0.3, 0.05], [-0.02, 0.05], [-0.14, 0.5], [0.32, -0.12], [0.04, -0.12], [0.22, -0.5]];
+  ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(x + q[0] * s, y + q[1] * s) : ctx.moveTo(x + q[0] * s, y + q[1] * s)); ctx.closePath();
+  ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, s * 0.07); ctx.lineJoin = 'round'; ctx.stroke();
+}
+function drawZap(x0, y0, x1, y1, seed) {
+  ctx.beginPath(); ctx.moveTo(x0, y0); for (let i = 1; i < 5; i++) { const u = i / 5; ctx.lineTo(x0 + (x1 - x0) * u + Math.sin(seed * 1.7 + i * 2.3) * 10, y0 + (y1 - y0) * u); } ctx.lineTo(x1, y1);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 7; ctx.stroke(); ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = 3.5; ctx.stroke();
+}
+function drawTornado(x, y, h, t) {
+  for (let i = 0; i < 6; i++) { const u = i / 5, w = h * (0.1 + 0.3 * u), yy = y - h * u * 0.9 - h * 0.06, ox = CALM ? 0 : Math.sin(t * 7 + i * 0.9) * h * 0.06; ctx.fillStyle = i % 2 ? '#aab6cf' : '#d3dbec'; ell(x + ox, yy, w, h * 0.085); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, h * 0.024); ctx.stroke(); }
+}
+function drawSnowman(x, y, s) {
+  const r1 = s * 0.3, r2 = s * 0.22, r3 = s * 0.16, y1 = y - r1, y2 = y1 - r1 - r2 * 0.75, y3 = y2 - r2 - r3 * 0.7;
+  ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = Math.max(2, s * 0.03); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - r2 * 0.8, y2); ctx.lineTo(x - r2 * 1.9, y2 - r2 * 0.7); ctx.moveTo(x + r2 * 0.8, y2); ctx.lineTo(x + r2 * 2, y2 - r2 * 0.5); ctx.stroke();
+  drawSnowball(x, y1, r1); drawSnowball(x, y2, r2); drawSnowball(x, y3, r3);
+  ctx.fillStyle = OUT; ell(x + r3 * 0.15, y3 - r3 * 0.2, r3 * 0.13, r3 * 0.13); ctx.fill(); ell(x + r3 * 0.62, y3 - r3 * 0.2, r3 * 0.13, r3 * 0.13); ctx.fill();
+  ctx.fillStyle = '#ff8a3c'; ctx.beginPath(); ctx.moveTo(x + r3 * 0.45, y3 + r3 * 0.05); ctx.lineTo(x + r3 * 1.7, y3 + r3 * 0.25); ctx.lineTo(x + r3 * 0.45, y3 + r3 * 0.42); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1, s * 0.014); ctx.lineJoin = 'round'; ctx.stroke();
+}
+function drawUfo(x, y, s) {
+  ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, s * 0.045); ctx.lineJoin = 'round';
+  ctx.fillStyle = '#9be7ff'; ctx.beginPath(); ctx.ellipse(x, y - s * 0.08, s * 0.24, s * 0.24, 0, PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#b9c2d8'; ell(x, y, s * 0.5, s * 0.16); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe14d'; for (const dx of [-0.3, 0, 0.3]) { ell(x + dx * s, y + s * 0.03, s * 0.05, s * 0.05); ctx.fill(); }
+}
 function superIcon(k, x, y, s) {
   if (k === 'missile') spr('sp_missile', x, y, s * 1.15, {rot: -0.6});
   else if (k === 'giant') chr('hero_idle0', x - s * 0.12, y + s * 0.56, s * 1.15 / DATA.hero.height);
@@ -807,6 +883,17 @@ function superIcon(k, x, y, s) {
   else if (k === 'magma') sprH('ic_fire', x, y, s);
   else if (k === 'laser') drawBeam(x - s * 0.5, x + s * 0.5, y, s * 0.3);
   else if (k === 'hole') drawHole(x, y, s * 0.46, time * 3);
+  else if (k === 'coins') spr('ic_coin', x, y, s * 0.9);
+  else if (k === 'crate') spr('ic_crate', x, y, s * 1.15);
+  else if (k === 'shield') helmet(x, y, s * 0.44);
+  else if (k === 'lightning') drawBolt(x, y, s * 1.05);
+  else if (k === 'tornado') drawTornado(x, y + s * 0.5, s, time);
+  else if (k === 'snowman') drawSnowman(x - s * 0.06, y + s * 0.52, s * 1.05);
+  else if (k === 'ufo') drawUfo(x, y + s * 0.06, s * 1.05);
+  else if (k === 'eruption') {
+    ctx.fillStyle = '#6c393e'; ctx.beginPath(); ctx.moveTo(x - s * 0.48, y + s * 0.46); ctx.lineTo(x - s * 0.13, y - s * 0.08); ctx.lineTo(x + s * 0.13, y - s * 0.08); ctx.lineTo(x + s * 0.48, y + s * 0.46); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = OUT; ctx.lineWidth = Math.max(1.5, s * 0.06); ctx.lineJoin = 'round'; ctx.stroke(); sprH('ic_fire', x, y - s * 0.28, s * 0.5);
+  }
 }
 function drawSuper(s) {
   const k = s.k, fy = hero.y;
@@ -825,23 +912,39 @@ function drawSuper(s) {
     const live = zombies.filter(z => !z.dead && z.x < W + 10); if (!live.length) return;
     for (let i = 0; i < 12; i++) { const z = live[i % live.length], a = s.t * 5 + i * 0.9; spr((Math.floor(time * 14) + i) % 2 ? 'sp_bee_a' : 'sp_bee_b', z.x + Math.cos(a) * 20, z.y - z.h * 0.62 + Math.sin(a * 1.3) * 13, 15); }
   }
+  else if (k === 'tornado') { shadow(s.x, fy + 6, 30); drawTornado(s.x, fy + 8, 128, s.t); }
+  else if (k === 'snowman') { shadow(s.x, fy + 6, 44); drawSnowman(s.x, fy + 8 - (CALM ? 0 : Math.abs(Math.sin(s.t * 9)) * 12), 138); }
+  else if (k === 'lightning') { if (s.t < 0.38) s.bolts.forEach((b, i) => drawZap(b.x + 26 - (i % 3) * 20, LT + 6, b.x, b.y, i + Math.floor(s.t * 20))); }
+  else if (k === 'ufo') {
+    const uy = LT + 46 + (CALM ? 0 : Math.sin(s.t * 5) * 3);
+    ctx.fillStyle = 'rgba(155,231,255,.45)'; ctx.beginPath(); ctx.moveTo(s.x - 14, uy + 8); ctx.lineTo(s.x + 14, uy + 8); ctx.lineTo(s.x + 36, LB - 20); ctx.lineTo(s.x - 36, LB - 20); ctx.closePath(); ctx.fill();
+    drawUfo(s.x, uy, 80);
+  }
   if (k === 'gun' || k === 'laser' || k === 'bees') {   // time left
     const w = 58, x = hero.x - 26, y = hero.y - 100, f = clamp(1 - s.t / s.dur, 0, 1);
     ctx.fillStyle = OUT; rr(x - 1.5, y - 1.5, w + 3, 10, 5); ctx.fill(); ctx.fillStyle = SUPER[k].col; rr(x, y, Math.max(6, w * f), 7, 3.5); ctx.fill();
   }
 }
 function drawWheel() {
-  const w = run.wheel, n = w.set.length, seg = TAU / n, rot = wheelAngle();
+  const w = run.wheel, n = w.set.length, rot = wheelAngle();
   ctx.fillStyle = 'rgba(43,43,56,.78)'; ctx.fillRect(0, LB + 1.5, W, H - LB);
-  const R = Math.min(118, (H - LB) * 0.31), cx = W / 2, cy = LB + (H - LB) * 0.5 + 4;
+  const R = Math.min(118, (H - LB) * 0.31), cx = W / 2, cy = LB + (H - LB) * 0.5 - 2;
   otxt('SUPER SPIN!', cx, cy - R - 40, 28, '#ffcf40', OUT, 7);
   ctx.fillStyle = OUT; ell(cx, cy, R + 7, R + 7); ctx.fill();
-  for (let i = 0; i < n; i++) { ctx.fillStyle = WHEEL_COLS[i % WHEEL_COLS.length]; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, rot + i * seg, rot + (i + 1) * seg); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke(); }
-  if (w.landed) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 3, rot + w.idx * seg, rot + (w.idx + 1) * seg); ctx.closePath(); ctx.stroke(); }
-  for (let i = 0; i < n; i++) { const a = rot + (i + 0.5) * seg, s = w.landed && i === w.idx ? 40 + Math.sin(Math.min(1, (w.t - WHEEL_SPIN) * 4) * PI) * 8 : 36; superIcon(w.set[i], cx + Math.cos(a) * R * 0.62, cy + Math.sin(a) * R * 0.62, s); }
+  for (let i = 0; i < n; i++) { ctx.fillStyle = RANK_COL[SUPER[w.set[i]].rank]; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, rot + w.arcs[i][0], rot + w.arcs[i][1]); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke(); }
+  if (w.landed) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R - 3, rot + w.arcs[w.idx][0], rot + w.arcs[w.idx][1]); ctx.closePath(); ctx.stroke(); }
+  for (let i = 0; i < n; i++) {
+    const a = rot + (w.arcs[i][0] + w.arcs[i][1]) / 2, span = w.arcs[i][1] - w.arcs[i][0], win = w.landed && i === w.idx;
+    const s = clamp(span * R * 0.5, 19, 32) + (win ? Math.sin(Math.min(1, (w.t - WHEEL_SPIN) * 4) * PI) * 8 : 0);
+    superIcon(w.set[i], cx + Math.cos(a) * R * 0.68, cy + Math.sin(a) * R * 0.68, s);
+  }
   ctx.fillStyle = '#ffffff'; ell(cx, cy, 13, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cx - 13, cy - R - 16); ctx.lineTo(cx + 13, cy - R - 16); ctx.lineTo(cx, cy - R + 8); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
-  if (w.landed) { const k = w.set[w.idx], u = Math.min(1, (w.t - WHEEL_SPIN) / 0.18); otxt(SUPER[k].name + '!', cx, cy + R + 36, 27 * (0.7 + 0.3 * u), SUPER[k].col, OUT, 7); }
+  if (w.landed) {
+    const k = w.set[w.idx], rk = SUPER[k].rank, u = Math.min(1, (w.t - WHEEL_SPIN) / 0.18);
+    otxt(SUPER[k].name + '!', cx, cy + R + 34, 27 * (0.7 + 0.3 * u), SUPER[k].col, OUT, 7);
+    for (let i = 0; i < 5; i++) spr('ic_star', cx + (i - 2) * 24, cy + R + 64, 21, {alpha: i < rk ? 1 : 0.25});
+  }
 }
 
 // ---------- cabinet
@@ -1146,7 +1249,7 @@ function frame(ts) {
 loadAssets();
 requestAnimationFrame(frame);
 
-window.__bs = {
+window.__bs = { startWheel, COMMON, RANK_W,
   get scr() { return scr; }, get ph() { return ph; }, get run() { return run; }, get zombies() { return zombies; }, get ready() { return ready; }, get save() { return save; },
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },

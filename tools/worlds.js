@@ -19,7 +19,7 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
   await step(1.5); await page.screenshot({ path: path.join(out, 'c_wheel_land.png') });
   const L = await page.evaluate(() => window.__bs.L);
   const sc = 390 / 400, top = (844 - L.H * sc) / 2, clip = { x: 0, y: top + L.LT * sc, width: 390, height: (L.LB - L.LT) * sc };
-  const plan = [[0, 'missile', 1.0], [0, 'giant', 0.75], [0, 'gun', 0.8], [0, 'bees', 1.2], [0, 'boulder', 0.8], [1, 'snowball', 0.85], [1, 'blizzard', 0.7], [2, 'meteors', 1.0], [2, 'magma', 0.9], [3, 'laser', 0.8], [3, 'hole', 1.6]];
+  const plan = [[0, 'coins', 0.5], [0, 'crate', 0.6], [0, 'shield', 1.2], [0, 'lightning', 0.25], [0, 'tornado', 1.1], [1, 'snowman', 1.2], [2, 'eruption', 1.3], [3, 'ufo', 2.2], [0, 'missile', 1.0], [0, 'giant', 0.75], [0, 'gun', 0.8], [0, 'bees', 1.2], [0, 'boulder', 0.8], [1, 'snowball', 0.85], [1, 'blizzard', 0.7], [2, 'meteors', 1.0], [2, 'magma', 0.9], [3, 'laser', 0.8], [3, 'hole', 1.6]];
   for (const [w, k, t] of plan) {
     const st = await page.evaluate(([w, k]) => { const bs = window.__bs, run = bs.run; run.wheel = null; run.wheelQ = 0; run.sup = null; run.supQ = []; run.hp = run.maxHp; bs.zombies.length = 0; bs.setWorld(w);
       for (const z of ['w', 'r', 'w', 'b', 'w', 'r', 'w']) bs.spawnZombie(z); bs.zombies.forEach((z, i) => { z.x = 170 + i * 30; });
@@ -27,12 +27,18 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
     await step(t); await page.screenshot({ path: path.join(out, `s_${k}.png`), clip });
   }
   // a real run through three world changes with the bot, to catch errors
-  const r = await page.evaluate(() => { const bs = window.__bs; bs.startRun(); let t = 0, next = 1, worlds = [], spins = 0;
-    while (t < 420 && bs.scr === 'play' && bs.run.wave < 11) { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { if (bs.run.phT > 0.4) bs.pickCard(0); continue; } if (worlds[worlds.length - 1] !== bs.wi) worlds.push(bs.wi);
+  const r = await page.evaluate(() => { const bs = window.__bs; let maxOn = 0, gaps = [], picks = {}, waves = [], spinsAll = 0, worlds = [], t = 0;
+    for (let n = 0; n < 6; n++) { bs.startRun(); t = 0; let next = 1, usedAt = null, was = false; worlds = [];
+    while (t < 900 && bs.scr === 'play' && bs.run.wave < 16) { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { if (bs.run.phT > 0.4) bs.pickCard(0); continue; } if (worlds[worlds.length - 1] !== bs.wi) worlds.push(bs.wi);
+      { const r = bs.run; let on = 0; if (r.piece && r.piece.sp && r.piece.sp.k === 9) on++; for (const q of r.queue) if (q.sp && q.sp.k === 9) on++; for (const row of r.grid) for (const c of row) if (c && c.sp === 9) on++; maxOn = Math.max(maxOn, on);
+        if (r.wheel && !was) { usedAt = r.spawned; const k = r.wheel.set[r.wheel.idx]; picks[k] = (picks[k] || 0) + 1; } was = !!r.wheel; if (usedAt != null && on > 0 && !r.wheel) { gaps.push(r.spawned - usedAt); usedAt = null; } }
       const p = bs.run.piece; if (p && t >= next && !bs.run.clearing && bs.run.ammo === 0 && !bs.run.wheel) { next = t + 0.9;
         let best = null; for (let rot = 0; rot < 4; rot++) for (let x = -2; x < 10; x++) { if (!bs.fits(p, rot, x, p.y)) continue; let y = p.y; while (bs.fits(p, rot, x, y + 1)) y++; const g = bs.run.grid.map(r => r.map(c => c ? 1 : 0)); let bad = false; for (const [cx, cy] of bs.cellsOf(p, rot, x, y)) { if (cy < 0) { bad = true; break; } g[cy][cx] = 1; } if (bad) continue; let lines = 0, holes = 0, agg = 0; const R = g.length; for (let r = 0; r < R; r++) if (g[r].every(v => v)) lines++; for (let c = 0; c < 10; c++) { let h = 0; for (let r = 0; r < R; r++) if (g[r][c]) { h = R - r; break; } agg += h; for (let r = R - h; r < R; r++) if (!g[r][c]) holes++; } const score = lines * 8 - holes * 4 - agg * 0.5; if (!best || score > best.score) best = { rot, x, score }; }
         if (best) { p.rot = best.rot; p.x = best.x; bs.hardDrop(); } } }
-    bs.draw(); return { wave: bs.run.wave, t: Math.round(t), worlds, spins: bs.run.spins, hp: Math.round(bs.run.hp), scr: bs.scr, unl: bs.save.unl }; });
+    waves.push(bs.run.wave); spinsAll += bs.run.spins; }
+    const tally = {}; bs.startRun(); for (let i = 0; i < 20000; i++) { bs.run.wheelQ = 1; bs.startWheel(); const w = bs.run.wheel, rk = bs.SUPER[w.set[w.idx]].rank; tally[rk] = (tally[rk] || 0) + 1; bs.run.wheel = null; }
+    for (const k in tally) tally[k] = Math.round(tally[k] / 200) + '%';
+    bs.draw(); return { rankShare: tally, waves, spinsAll, maxWheelBlocksOnScreen: maxOn, minGapShapes: gaps.length ? Math.min.apply(null, gaps) : null, gaps: gaps.length, picks, wave: bs.run.wave, t: Math.round(t), worlds, spins: bs.run.spins, hp: Math.round(bs.run.hp), scr: bs.scr, unl: bs.save.unl }; });
   console.log('bot', JSON.stringify(r)); await page.screenshot({ path: path.join(out, 'z_after_bot.png') });
   console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');
   await browser.close(); srv.close();
