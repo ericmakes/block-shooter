@@ -1,6 +1,6 @@
 // Usage: node premium.js <site-dir> <out-dir>
 // Checks Turbo Mode (blocks keep falling while he fires, 30 s at a time) and the Premium unlock.
-const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1,"goals":[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":99999}]}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const site = process.argv[2], out = process.argv[3];
@@ -76,14 +76,14 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // no host and no test mode: nothing to buy, so no tab
   page = await open('');
   r = await page.evaluate(() => { const bs = window.__bs; return { offer: bs.premiumOffer(), tabs: bs.shopTabs().join(','), premium: bs.save.premium }; });
-  check('no host: Premium is not offered and the tab is not shown', r.offer === '' && r.tabs === 'BOOSTS,SKINS,MOVES' && r.premium === false, r);
+  check('no host: Premium is not offered and the tab is not shown', r.offer === '' && r.tabs === 'BOOSTS,SKINS,MOVES,AWARDS' && r.premium === false, r);
   await page.context().close();
 
   // test mode: a switch
   page = await open('?ads=test');
   await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 150; bs.tapSkin(1); bs.scr = 'shop'; }); await page.tap('tabRect(3)'); await page.step(0.1);
   r = await page.evaluate(() => { const bs = window.__bs, b = bs.R_SHOPBACK(), q = bs.R_PREMIUM(), pr = bs.premRect(); return { tab: bs.shopTab, tabs: bs.shopTabs().length, offer: bs.premiumOffer(), fits: b[1] + b[3] <= bs.L.H && q[1] + q[3] <= pr[1] + pr[3] }; });
-  check('test mode: the PREMIUM tab opens and fits', r.tab === 3 && r.tabs === 4 && r.offer === 'test' && r.fits, r);
+  check('test mode: the PREMIUM tab opens and fits', r.tab === 3 && r.tabs === 5 && r.offer === 'test' && r.fits, r);
   await page.shot('f_premium_off');
   await page.tap('R_PREMIUM'); await page.step(0.1);
   r = await page.evaluate(() => { const bs = window.__bs; return { premium: bs.save.premium, skins: bs.SKINS.every(k => bs.ownsSkin(k.id)), moves: bs.MOVES.every(m => bs.moveOn(m.d)), boosts: bs.SHOP.map(x => x.id + (bs.save.shop[x.id] || 0)).join(','),

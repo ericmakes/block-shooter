@@ -1,7 +1,7 @@
 // Usage: node phase1.js <site-dir> <out-dir>
 // Checks: a new player's first launch, the clear streak and its quiet charge, PERFECT, the help-only shape order,
 // the double-coins offer, the counters with their hidden screen, and the ad gap by play frequency.
-const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1,"goals":[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":99999}]}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const site = process.argv[2], out = process.argv[3];

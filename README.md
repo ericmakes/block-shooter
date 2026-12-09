@@ -20,6 +20,15 @@ A falling-block puzzle in the bottom half of the screen feeds a zombie lane in t
 - Clear streak: each shape that clears a row adds a step; a streak outlives two shapes that clear nothing and resets on the third, or on a jam. The second clear in a row pays 10% more darts, the third 20%, the fourth and every one after it 25%, with a rising pitch, a STREAK float and a meter on the rim above the board. A clear that leaves the board empty pays 20 more darts and a PERFECT banner.
 - Streak and PERFECT darts are charged for, quietly, like free darts: extra zombies worth 1.6 times the walkers those darts could stop on paper, with fractions carried from clear to clear. 1.6 is where the bot gets as far with the streak as without it (3,000 runs each way: mean wave 9.5 against 9.4, median 10 both), so a streak leaves a run as hard as it was.
 - Help, never the reverse: when the stack reaches 70% of the board's height, or the run is three or more waves short of the player's best, the shape that joins NEXT is one that can finish the most rows where the board stands; with the stack high and nothing able to finish a row it is a single, pair, bar of three or corner. These come on top of the bag, which is left as it was. In bot runs a new player's result does not move; a run far under its best gets about half a wave further.
+- The game ends at wave 20. That wave is announced as the final wave and has a boss; clearing it pays 100 coins and opens a win screen that says the game is over and offers endless play (KEEP GOING) or the results (FINISH). The HUD counts "WAVE 7/20" until then. After wave 20 the waves go on and steepen again.
+- Wave strength: waves 1 to 5 are as before; from wave 6 to wave 20 zombies gain 3% health a wave and 0.8 of a walker in numbers, and bosses are 1.0, 1.2, 1.4 and 1.6 times a boss's strength at waves 5, 10, 15 and 20. Set with the bot (2,000 runs a setting): with no boosts bought the median run reaches wave 12 of 20 and 8 in 100 finish; with every boost bought, wave 15 and 13 in 100.
+- Daily run: one a day, started from its card on the menu. Everyone gets the same shapes and the same waves on a date (each shape and each wave has its own generator seeded from the date). Always the Backyard, no help, no start boost. Finishing it, however far it got, stamps a card of seven for 20, 25, 30, 35, 40, 50 and 100 coins; a missed day costs nothing and the card never resets.
+- Goals: three small aims for a run (stop so many zombies, clear so many rows, clear several rows at once, reach a streak, clear a wave, empty the board, fire specials, spin the wheel), worth 10, 15 or 20 coins, banked the moment each is met. Met goals are swapped at the next run; unmet ones stay. They show on the menu card, as three dots on the rim above the board, and in full on the pause screen.
+- Awards: twelve one-off milestones on a fourth tab of the shop (waves reached, the win, zombies stopped, rows cleared, a x5 streak, emptied boards, daily stamps, all four worlds), 20 to 200 coins each, 710 in all, claimed with a tap. A red dot on SHOP and on the tab marks one waiting.
+- Daily spin: a wheel of eight equal wedges (10, 30, 10, 20, 10, 50, 20, 100 coins), each as likely as the next. One spin a day is free and a second is a rewarded ad.
+- Start boost: for the first three shapes of a run the empty SPECIAL box offers a bomb, a fireball and a freeze for a rewarded ad.
+- Vibration where the browser has it (Android; not iOS): row clears, hits, jams, wave clears, the win. The pause screen has the switch.
+- Once a run has been played, the menu shows three cards (DAILY RUN, DAILY SPIN, GOALS) where the how-to pictures stood.
 - Counters are kept in the save and sent nowhere: days played, runs, play time, wave and length of the last 20 runs, each ad offer shown and taken, best streak, seconds to the first row cleared. Five taps on the BEST WAVE line of the menu open a stats screen; `window.BlockShooter.stats()` returns a copy.
 
 Controls: drag to move, tap to turn, flick down to drop. Keyboard: arrows, space, P to pause, M to mute.
@@ -51,7 +60,7 @@ All ad calls go through one adapter (`ADS` in the source). It picks a provider w
 
 Placements:
 
-- Rewarded, only on a tap of a button that carries the AD tag: revive (once per run, `revive`), golden spin (once per world, a wheel of the rank 4 and 5 supers, `golden-spin`), new upgrade cards (once per pick, `new-cards`), double coins on the results screen (once per run, the run's coins are banked a second time, `double-coins`).
+- Rewarded, only on a tap of a button that carries the AD tag: revive (once per run, `revive`), golden spin (once per world, a wheel of the rank 4 and 5 supers, `golden-spin`), new upgrade cards (once per pick, `new-cards`), double coins on the results screen (once per run, the run's coins are banked a second time, `double-coins`), the start boost (once per run, `start-boost`), the second daily spin (`daily-spin`).
 - Interstitial: at a world change and between runs. Never in the first minute, and never closer to another ad than the gap for how often the player comes back: 120 seconds under 10 runs, 90 seconds from 10 runs or 2 days played, 60 seconds from 40 runs or 7 days played. The slots are the same for everyone.
 - While an ad is up the game is paused and silent.
 
@@ -106,6 +115,7 @@ node tools/locker.js "$PWD/site" /tmp/locker          # skins and moves: buying,
 node tools/premium.js "$PWD/site" /tmp/premium        # Turbo Mode and the Premium unlock, with a mock host
 node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
 node tools/phase1.js "$PWD/site" /tmp/phase1          # first launch, streak and its charge, help, double coins, counters, ad gap
+node tools/phase2.js "$PWD/site" /tmp/phase2          # the ending, daily run, goals, awards, daily spin, start boost, vibration
 node tools/bot10.js "$PWD/site" 2000 1500 '[{"name":"plain","step":0,"tax":1.6,"perfect":0,"help":0},{"name":"as built","step":0.1,"tax":1.6,"perfect":20,"help":1}]'   # balance passes side by side
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
@@ -148,3 +158,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 12. Turbo Mode: blocks keep falling while he fires, three waves at a time. Premium: one unlock for everything, sold through the host.
 13. Shape set widened from seven to thirteen: brick, pair, single, squares of two and three, long tee, big corner and cup join the earlier shapes; no bar of four, hooks or zigzags; colours reassigned.
 14. First launch straight into a scripted opening; clear streak (up to 25% more darts) and PERFECT, charged so difficulty does not move; help-only shape order; double coins on the results screen; counters with a hidden stats screen; ad gap by play frequency.
+15. An ending at wave 20 with a gentler climb from wave 6; daily run with a stamp card; goals; awards tab; daily spin; start boost; vibration with a switch.

@@ -1,6 +1,6 @@
 // Usage: node test.js <site-dir> <out-dir> <mode> [args]
 // modes: shots (screenshots of each screen), bot <pace> <mistake> <runs> (balance runs), touch (gesture check)
-const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1}'); } catch (e) {} };   // a returning player: the menu comes first
+const SEED = () => { try { if (!localStorage.getItem('blockshooter.v1')) localStorage.setItem('blockshooter.v1', '{"tut":1,"goals":[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":99999}]}'); } catch (e) {} };   // a returning player: the menu comes first
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const [site, outDir, mode, ...args] = process.argv.slice(2);
@@ -37,6 +37,7 @@ window.botRun = function (pace, mistake, maxT) {
     bs.step(1 / 60); t += 1 / 60;
     const run = bs.run;
     if (bs.ph === 'draft') { if (run.phT > 0.4) { const prefs = ['heal', 'dmg', 'rate', 'clip', 'power', 'lucky', 'crate', 'push']; let bi = 0, bv = 99; run.cards.forEach((c, i) => { let v = prefs.indexOf(c.id); if (c.id === 'heal' && run.hp > run.maxHp * 0.6) v = 50; if (v < bv) { bv = v; bi = i; } }); bs.pickCard(bi); } continue; }
+    if (bs.ph === 'win') { bs.winKeep(); continue; }
     if (!run.piece && !run.clearing) zeroT += 1 / 60;
     if (run.wave !== lastWave) { lastWave = run.wave; log.push({ w: run.wave, t: Math.round(t), hp: Math.round(run.hp), ammo: run.ammo, lines: run.lines, placed: run.placed }); }
     const p = run.piece;
@@ -44,7 +45,7 @@ window.botRun = function (pace, mistake, maxT) {
     if (p && t >= due && !run.clearing && run.holdT <= 0 && run.ammo === 0) { if (window.botPlace(mistake) && run.piece !== p) cur = null; }
   }
   const run = bs.run;
-  return { wave: run.wave, t: Math.round(t), hp: Math.round(run.hp), kills: run.kills, lines: run.lines, placed: run.placed, coins: run.coins, zeroPct: Math.round(zeroT / t * 100), jams: run.jams || 0, over: bs.scr === 'over', upg: run.upg, log };
+  return { wave: run.wave, t: Math.round(t), hp: Math.round(run.hp), kills: run.kills, lines: run.lines, placed: run.placed, coins: run.coins, zeroPct: Math.round(zeroT / t * 100), jams: run.jams || 0, over: bs.scr === 'over', won: !!run.won, upg: run.upg, log };
 };`;
 (async () => {
   fs.mkdirSync(outDir, { recursive: true });
