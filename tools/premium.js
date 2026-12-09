@@ -29,9 +29,9 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
 
   // =========== Turbo Mode
   let page = await open('');
-  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 999; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 1000; const b = bs.buyShop(i);
+  let r = await page.evaluate(() => { const bs = window.__bs; bs.save.bank = 49; bs.scr = 'shop'; const i = bs.SHOP.findIndex(x => x.id === 'turbo'), a = bs.buyShop(i); bs.save.bank = 50; const b = bs.buyShop(i);
     return { i, a, b, bank: bs.save.bank, own: bs.turboOwned(), price: bs.SHOP[i].price[0], dearest: Math.max(...bs.SHOP.map(x => x.price[x.price.length - 1]), ...bs.SKINS.map(x => x.price), ...bs.MOVES.map(x => x.price)) }; });
-  check('Turbo Mode: 1,000 coins, the dearest thing in the shop; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 1000 && r.dearest === 1000, r);
+  check('Turbo Mode: 50 coins; one coin short buys nothing', r.a === false && r.b === true && r.bank === 0 && r.own && r.price === 50, r);
   await page.step(0.1); await page.shot('a_boosts_turbo_owned');
   await page.context().close();
 

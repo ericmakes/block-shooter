@@ -128,7 +128,7 @@ const SHOP = [
   {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [40, 80, 120, 160, 200], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
   {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [30, 60, 90, 120, 150], desc: l => 'Start with ' + 10 * l + ' darts'},
   {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [50, 100, 150, 200, 250], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
-  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [1000], desc: l => 'Blocks fall while he shoots, 30 s a go'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [50], desc: l => 'Blocks fall while he shoots, 30 s a go'},
 ];
 const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
 // Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
