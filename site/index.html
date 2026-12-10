@@ -132,7 +132,20 @@ const ZTYPE = {
   r: {fam: 'zr', hp: 27, sp: 29, dmg: 3, h: 54, coins: 1, walk: ['run0', 'run1', 'run2'], fps: 10, cost: 1},
   b: {fam: 'zb', hp: 162, sp: 8.5, dmg: 10, h: 84, coins: 3, walk: WALK8, fps: 7, cost: 3},
   k: {fam: 'zk', hp: 513, sp: 6.5, dmg: 16, h: 122, coins: 15, walk: ['walk0', 'walk2', 'walk4', 'walk6'], fps: 4, cost: 0, boss: true},
+  // Classes that join as the waves go on. Each is an ordinary zombie with one trick; `from` is the wave it first comes in.
+  // HARD HAT: its hat takes the first hits, of any kind, then comes off. PLANK: its plank stops darts until it breaks, and
+  // everything else goes round it. HOTHEAD: at half health it turns red and charges. BLINKER: the first hit makes it jump ahead.
+  h: {fam: 'zw', hp: 40, arm: 45, sp: 13, dmg: 4, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 1.9, cls: 'HARD HAT', from: 7, tip: 'Its hat takes the first hits'},
+  s: {fam: 'zw', hp: 40, shield: 70, sp: 11, dmg: 4, h: 62, coins: 1, walk: WALK8, fps: 9, cost: 2, cls: 'PLANK', from: 9, tip: 'Its plank stops darts, not specials'},
+  a: {fam: 'zw', hp: 62, rage: 2.4, sp: 11, dmg: 5, h: 66, coins: 1, walk: WALK8, fps: 9, cost: 1.9, cls: 'HOTHEAD', from: 12, tip: 'Hurt it and it charges', tint: ['#ff5a3c', 0.2]},
+  p: {fam: 'zr', hp: 30, blink: 85, sp: 20, dmg: 3, h: 56, coins: 1, walk: ['run0', 'run1', 'run2'], fps: 10, cost: 1.4, cls: 'BLINKER', from: 17, tip: 'Jumps ahead when first hit', tint: ['#9b6bff', 0.34]},
 };
+// What a class costs of a wave's budget is its cost times CLASS_X. The number was set with the bot so that runs end where
+// they did before the classes and the gentler fall speed came in (that fall speed alone let the bot finish 5 more runs in
+// 100; at 0.6 the classes take those back).
+const CLASSES = ['h', 's', 'a', 'p'];
+let CLASS_X = 0.6, CLASS_ON = true;      // CLASS_ON is a switch for the balance bot: with it off, waves are made as they were before the classes
+const zcost = k => ZTYPE[k].cost * (ZTYPE[k].cls ? CLASS_X : 1);
 const UPG = [
   {id: 'dmg', name: 'Sharp Darts', desc: 'Darts hit 25% harder', icon: 'ic_dart', max: 9, apply(r) { r.dmg *= 1.25; }},
   {id: 'rate', name: 'Quick Trigger', desc: 'Fire 20% faster', icon: 'ic_blaster', max: 6, apply(r) { r.rate /= 1.2; }},
@@ -177,7 +190,11 @@ function tapPremium() {
 const TURBO_STREAK = 10;
 function turboOwned() { return shopLv('turbo') > 0; }
 function turboOn() { return !!run && (turboOwned() || run.turbo > 0); }
-function turboEarn() { if (turboOn()) return; run.turbo = 1; play('star', 0.8); setBanner('TURBO!', '#ffcf40', 1.3); buzz([20, 30, 20, 30, 40]); }
+function turboEarn() {
+  if (turboOn()) return;
+  run.turbo = 1; run.turboAt = run.t; play('star', 0.9); play('special', 0.7, 1.4); play('line', 0.7, 1.7);
+  setBanner('TURBO!', '#ffcf40', 1.3); buzz([20, 30, 20, 30, 40]); if (!CALM) shake = Math.max(shake, 9);
+}
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
   if (lv >= it.max || save.bank < it.price[lv]) { play('deny', 0.5); return false; }
@@ -512,7 +529,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 25, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 26, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -608,12 +625,13 @@ function startRun(mode) {
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
-    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, rerolled: false, backPh: 'play', backT: 0,
+    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboAt: -99, note: null, rerolled: false, backPh: 'play', backT: 0,
     first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
     maxRows: 0, perfects: 0, spUsed: 0, wheels: 0, won: 0, boosted: false, boostSeen: false, goalCoins: 0, stamp: null, daily: mode === 'daily', seed: 0,
   };
   if (run.daily) { run.seed = 'd' + dayKey(); run.first = false; }
   run.maxHp = run.hp = 100 + 10 * shopLv('hp'); run.ammo = 10 * shopLv('darts');   // shop boosts
+  if (turboOwned()) run.turboAt = 0;      // Turbo Mode: the run opens with the Turbo slam
   setWorld(0);
   if (run.first) { for (const t of FIRST) run.queue.push({t, sp: null}); run.count = FIRST.length; }   // a new player's opening
   else for (let i = 0; i < 3; i++) run.queue.push(makeNext());
@@ -728,7 +746,10 @@ function hardDrop() {
   while (fits(p, p.rot, p.x, p.y + 1)) { p.y++; n++; }
   lockPiece(true);
 }
-function dropInterval() { return Math.max(0.2, 0.85 - 0.035 * (run.wave - 1)); }
+// Seconds a falling shape takes to move down one row. It starts gently and quickens every wave: 1.0 s in wave 1, 0.83 in
+// wave 5, 0.62 in wave 10, 0.41 in wave 15, and 0.2 from wave 20 on (it was 0.85 in wave 1, with the same 0.2 at the end).
+let DROP_START = 1.0, DROP_STEP = 0.042, DROP_MIN = 0.2;
+function dropInterval() { return Math.max(DROP_MIN, DROP_START - DROP_STEP * (run.wave - 1)); }
 function lockPiece(hard) {
   const p = run.piece, cs = cellsOf(p); let over = false;
   cs.forEach(([cx, cy], i) => { if (cy < 0) { over = true; return; } run.grid[cy][cx] = {s: PIECES[p.t].s, sp: p.sp && p.sp.i === i ? p.sp.k : 0}; });
@@ -811,24 +832,29 @@ function startWave() {
   run.gap = Math.max(1.1, 3.6 - n * 0.14);
   ph = 'play'; run.phT = 0; run.ha = {k: 'idle', t: 0};
   if (moved) { setBanner(WORLDS[wi].name + ' WORLD!', WORLDS[wi].chip, 2); ADS.interstitial(); } else setBanner(n === END_WAVE ? 'FINAL WAVE!' : 'WAVE ' + n, n === END_WAVE ? '#ffcf40' : '#ffffff', 1.5);
+  for (const c of CLASSES) if (ZTYPE[c].from === n) run.note = {s: 'NEW ZOMBIE: ' + ZTYPE[c].cls, s2: ZTYPE[c].tip, t: 0, life: 3.6};      // a class is introduced the wave it first comes in
 }
 // zombie kinds for wave n worth `budget`: a walker or a runner costs 1, a brute 3
 function horde(n, budget, brutes) {
   const list = [];
+  const cls = CLASS_ON ? CLASSES : [];
+  for (const c of cls) if (ZTYPE[c].from === n) for (let i = 0; i < 2 && budget > zcost(c); i++) { list.push(c); budget -= zcost(c); }   // the wave a class first comes in opens with two of it
   while (budget > 0.5) {
     const opts = ['w', 'w'];
     if (n >= 2) opts.push('r'); if (n >= 4) opts.push('b'); if (n >= 7) opts.push('b', 'r');
-    let k = opts[irnd(opts.length)]; if (ZTYPE[k].cost > budget || (k === 'b' && brutes <= 0)) k = 'w';
+    for (const c of cls) if (n >= ZTYPE[c].from) opts.push(c);
+    let k = opts[irnd(opts.length)]; if (zcost(k) > budget || (k === 'b' && brutes <= 0)) k = 'w';
     if (k === 'b') brutes--;
-    list.push(k); budget -= ZTYPE[k].cost;
+    list.push(k); budget -= zcost(k);
   }
   return list;
 }
 // How much tougher zombies are in wave n, how many come, and how much tougher its boss is. Up to EASE_FROM the first curve;
 // from there to the last wave a gentler one; after the last wave it steepens again. The numbers were set with the bot (one
 // shape every 2.4 s, 6% stray placements, 2,000 runs a setting): a run with no boosts bought reaches wave 19 of 20 at the
-// median and finishes about 31 times in 100; with every boost bought it reaches wave 20 and finishes 41 times in 100; with
-// Turbo Mode alone 64 in 100, with everything 71 in 100 (measured on the eleven-shape set with the tee). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
+// median and finishes about 31 times in 100; with every boost bought it reaches wave 20 and finishes 44 times in 100; with
+// Turbo Mode alone 62 in 100, with everything 73 in 100 (measured on the eleven-shape set with the tee, the four zombie
+// classes and the gentler fall speed; the classes' cost, CLASS_X, is what holds these where they were). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
 // times a boss's strength at waves 5, 10, 15 and 20.
 let EASE_FROM = 4, LATE_HP = 1.02, LATE_N = 0.65, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
 const waveHp0 = n => (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1);
@@ -863,9 +889,10 @@ function streakCharge(darts) {
 }
 function spawnZombie(k) {
   const T = ZTYPE[k], n = run.wave, row = T.boss ? 1 : irnd(3);
-  const hp = Math.round(T.hp * waveHp(n) * (T.boss ? bossX(n) : 1));
+  const hp = Math.round(T.hp * waveHp(n) * (T.boss ? bossX(n) : 1)), arm = T.arm ? Math.round(T.arm * waveHp(n)) : 0, shield = T.shield ? Math.round(T.shield * waveHp(n)) : 0;
   zombies.push({id: ++zid, k, row, lim: 0, x: W + 26, y: rowY(row) + rnd(-3, 3), hp, maxHp: hp, pend: 0, sp: T.sp * rnd(0.9, 1.1) * (n < 3 ? 0.7 + 0.1 * n : 1), dmg: Math.round(T.dmg * (1 + 0.02 * (n - 1))), h: T.h,
-    at: rnd(0, 1), state: 'walk', atkT: 0, swing: 0, bit: false, flash: 0, frozen: 0, burn: 0, burnAcc: 0, kb: 0, dead: false, dt: 0, fl: null});
+    at: rnd(0, 1), state: 'walk', atkT: 0, swing: 0, bit: false, flash: 0, frozen: 0, burn: 0, burnAcc: 0, kb: 0, dead: false, dt: 0, fl: null,
+    arm, shield, gear0: arm + shield, sflash: 0, pop: null, rage: false, blinked: false, blinkT: 0, ghost: null});
 }
 function waveClear() {
   if (run.hp <= 0) return;
@@ -929,6 +956,7 @@ function fxUpdate(dt) {
   for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.t += dt; if (d.t < 0) continue; d.vy += 1400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; if (d.y > H + 40) debris.splice(i, 1); }
   if (!run) return;
   if (run.banner) { run.banner.t += dt; if (run.banner.t >= run.banner.life) run.banner = null; }
+  if (run.note) { run.note.t += dt; if (run.note.t >= run.note.life) run.note = null; }
   for (let i = flyers.length - 1; i >= 0; i--) {
     const f = flyers[i]; f.t += dt;
     if (f.t >= f.dur) {
@@ -979,19 +1007,33 @@ function endRun() {
   persist(); MP.flush();
   input.left = input.right = input.down = false; input.touch = null;
 }
-function damage(z, d, col) {
+function damage(z, d, col, dart) {
   if (z.dead) return;
-  d = Math.max(1, Math.round(d)); z.hp -= d; z.flash = 1; floatNum(z, d, col);
-  if (z.hp <= 0) kill(z);
+  d = Math.max(1, Math.round(d));
+  if (dart && z.shield > 0) {      // a plank stops darts until it breaks; anything else goes round it
+    z.shield -= d; z.sflash = 1; floatNum(z, d, '#d9b98a');
+    if (z.shield <= 0) { z.shield = 0; z.pop = {k: 's', t: 0}; stars(z.x - z.h * 0.34, z.y - z.h * 0.45, 5, 150, 12); play('drop', 0.6, 0.7); }
+    return;
+  }
+  if (z.arm > 0) {                 // a hard hat takes the first hits, whatever they are
+    const a = Math.min(z.arm, d); z.arm -= a; d -= a;
+    if (z.arm <= 0) { z.pop = {k: 'h', t: 0}; stars(z.x, z.y - z.h * 0.85, 4, 150, 12); play('rotate', 0.6, 0.7); }
+    if (d <= 0) { z.flash = 0.6; floatNum(z, a, '#ffe9a6'); return; }
+  }
+  z.hp -= d; z.flash = 1; floatNum(z, d, col);
+  if (z.hp <= 0) { kill(z); return; }
+  const T = ZTYPE[z.k];
+  if (T.rage && !z.rage && z.hp <= z.maxHp * 0.5) { z.rage = true; z.sp *= T.rage; floats.push({s: '!!', x: z.x, y: z.y - z.h - 16, t: 0, life: 0.8, col: '#ff5a3c', size: 20, rise: 14}); play('jam', 0.35, 1.5, 0.2); }
+  if (T.blink && !z.blinked) { z.blinked = true; z.blinkT = 0.16; }
 }
 function kill(z) {
-  z.dead = true; z.dt = 0; z.frozen = 0; z.burn = 0; run.kills++; run.waveKills++; save.life.kills++; sfx.die();
+  z.dead = true; z.dt = 0; z.frozen = 0; z.burn = 0; z.arm = 0; z.shield = 0; z.blinkT = 0; run.kills++; run.waveKills++; save.life.kills++; sfx.die();
   stars(z.x, z.y - z.h * 0.5, z.h > 100 ? 9 : 4, 170, 16);
   addCoins(z.x, z.y - z.h * 0.5, ZTYPE[z.k].coins);
 }
 function pickTarget(any) {
   let best = null;
-  for (const z of zombies) { if (z.dead || z.x > W - 4) continue; if (!any && z.hp - z.pend <= 0) continue; if (!best || z.x < best.x) best = z; }
+  for (const z of zombies) { if (z.dead || z.x > W - 4) continue; if (!any && z.hp + z.arm + z.shield - z.pend <= 0) continue; if (!best || z.x < best.x) best = z; }
   return best;
 }
 function muzzle() { const sc = 74 / DATA.hero.height; return {x: hero.x + DATA.hero.muzzle[0] * sc, y: hero.y + DATA.hero.muzzle[1] * sc}; }
@@ -1137,12 +1179,19 @@ function battleUpdate(dt) {
   for (let i = zombies.length - 1; i >= 0; i--) {
     const z = zombies[i], T = ZTYPE[z.k];
     if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 5);
+    if (z.sflash > 0) z.sflash = Math.max(0, z.sflash - dt * 6);
+    if (z.pop) { z.pop.t += dt; if (z.pop.t >= 0.6) z.pop = null; }
+    if (z.ghost) { z.ghost.t += dt; if (z.ghost.t >= 0.35) z.ghost = null; }
     if (z.dead) { z.dt += dt; if (z.dt < 0.28 && !z.abduct) z.x += 46 * dt; if (z.dt > 0.95) zombies.splice(i, 1); continue; }
     if (z.burn > 0) { z.burn -= dt; z.burnAcc += 6 * run.power * dt; if (z.burnAcc >= 3) { const d = Math.floor(z.burnAcc); z.burnAcc -= d; damage(z, d, '#ff9a3c'); if (z.dead) continue; } }
     if (z.kb > 0) { z.x = Math.min(W + 20, z.x + z.kb * dt); z.kb = Math.max(0, z.kb - 320 * dt); }
     if (z.frozen > 0) { z.frozen -= dt; continue; }
     if (z.toss > 0) { z.toss -= dt; continue; }
-    z.at += dt;
+    z.at += dt * (z.rage ? 1.7 : 1);
+    if (z.blinkT > 0) {      // a blinker, a moment after its first hit: it jumps ahead, never past the place where it would stop to bite
+      z.blinkT -= dt;
+      if (z.blinkT <= 0 && z.x < W - 30) { const to = Math.max(hero.x + 30 + z.h * 0.2 + 4, z.x - T.blink); if (to < z.x - 8) { z.ghost = {x: z.x, t: 0}; z.x = to; stars(z.x, z.y - z.h * 0.5, 4, 140, 11); play('ui', 0.5, 1.9, 0.05); } }
+    }
     const stopX = hero.x + 30 + z.h * 0.2;
     if (z.swing > 0) { z.swing -= dt; if (!z.bit && z.swing <= 0.16) { z.bit = true; if (z.x <= stopX + 8) { if (run.shieldT > 0) { stars(hero.x + 30, hero.y - 40, 2, 120, 10); play('ui', 0.5, 0.8, 0.1); } else { hurtHero(z.dmg); sfx.bite(); } } } continue; }
     const lim = Math.max(stopX, z.lim);
@@ -1172,7 +1221,7 @@ function battleUpdate(dt) {
       if (d <= step + 6) {
         shots.splice(i, 1);
         if (s.k === 'dart') {
-          t.pend = Math.max(0, t.pend - s.dmg); damage(t, s.dmg); sfx.hit();
+          t.pend = Math.max(0, t.pend - s.dmg); damage(t, s.dmg, undefined, true); sfx.hit();
           if (!t.dead) { t.kb = Math.max(t.kb, (ZTYPE[t.k].boss ? 0.25 : 1) * (26 + run.push * 55)); }
           stars(tx - 4, ty, 2, 130, 12);
         } else {
@@ -1367,6 +1416,34 @@ function zFrame(z) {
   return fam + '_' + T.walk[Math.floor(z.at * T.fps) % T.walk.length];
 }
 function drawHeroAt(x, y, frame, o) { chr(frame, x, y, heroScale(frame), o); }
+// What marks a class out: the hat, the plank, the steam of a hothead. A hat or plank that has just come off tumbles away.
+function zombieGear(z, y) {
+  const h = z.h, hx = z.x - h * 0.03, hy = y - h * 0.86, sx = z.x - h * 0.36, sy = y - h * 0.44;
+  if (z.arm > 0) hardHat(hx, hy, h * 0.2, -0.08);
+  if (z.shield > 0) plank(sx, sy, h * 0.2, h * 0.62, z.shield / z.gear0, z.sflash);
+  if (z.pop) {
+    const u = z.pop.t / 0.6, hat = z.pop.k === 'h', px = (hat ? hx : sx) + u * 46, py = (hat ? hy : sy) - Math.sin(u * PI) * 38 + u * 30;
+    ctx.save(); ctx.globalAlpha = 1 - u; if (hat) hardHat(px, py, h * 0.2, u * 5); else { ctx.translate(px, py); ctx.rotate(u * 4); plank(0, 0, h * 0.2, h * 0.62, 0, 0); } ctx.restore();
+  }
+  if (z.rage && !CALM) for (let i = 0; i < 2; i++) { const u = (time * 1.6 + i * 0.5 + z.id * 0.37) % 1; ctx.globalAlpha = 0.75 * (1 - u); ctx.fillStyle = '#ffffff'; ell(hx + (i ? 10 : -9), hy - 6 - u * 16, 4 + u * 4, 3.5 + u * 3.5); ctx.fill(); ctx.globalAlpha = 1; }
+}
+function hardHat(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.lineJoin = 'round'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+  ctx.fillStyle = '#ffcf40'; ctx.beginPath(); ctx.arc(0, 0, r, PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();                 // the dome
+  ctx.fillStyle = '#ffe9a6'; rr(-r * 0.17, -r * 1.1, r * 0.34, r * 1.02, r * 0.15); ctx.fill(); ctx.stroke();                     // the ridge over the top
+  ctx.fillStyle = '#ffb300'; rr(-r * 1.5, -r * 0.1, r * 2.8, r * 0.34, r * 0.17); ctx.fill(); ctx.stroke();                       // the brim, longer at the front
+  ctx.restore();
+}
+function plank(x, y, w, h, left, flash) {
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.fillStyle = '#c98b4a'; rr(x - w / 2, y - h / 2, w, h, 3); ctx.fill();
+  ctx.fillStyle = '#a86e36'; ctx.fillRect(x - w / 2 + 1, y - h * 0.17, w - 2, 1.6); ctx.fillRect(x - w / 2 + 1, y + h * 0.17, w - 2, 1.6);      // three boards
+  ctx.fillStyle = '#5b4a3a'; for (const yy of [-0.34, 0, 0.34]) { ctx.beginPath(); ctx.arc(x, y + h * yy, 1.3, 0, TAU); ctx.fill(); }           // nails
+  if (left > 0 && left < 0.5) { ctx.strokeStyle = '#5b3a1c'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x - w * 0.4, y - h * 0.3); ctx.lineTo(x + w * 0.1, y - h * 0.05); ctx.lineTo(x - w * 0.2, y + h * 0.12); ctx.lineTo(x + w * 0.35, y + h * 0.36); ctx.stroke(); }   // cracked once half gone
+  if (flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + 0.7 * flash + ')'; rr(x - w / 2, y - h / 2, w, h, 3); ctx.fill(); }
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2; rr(x - w / 2, y - h / 2, w, h, 3); ctx.stroke();
+  ctx.restore();
+}
 function drawZombie(z) {
   const sc = z.h / DATA.zombieH, o = {flip: true};
   let y = z.y;
@@ -1377,9 +1454,13 @@ function drawZombie(z) {
   } else if (z.frozen > 0) o.wash = ['#8fd8ff', 0.55];
   else if (z.flash > 0.05) o.wash = ['#ffffff', Math.min(0.6, z.flash)];
   else if (z.burn > 0) o.wash = ['#ff8a2a', 0.22 + (CALM ? 0 : 0.1 * Math.sin(time * 18 + z.id))];
+  else if (z.rage) o.wash = ['#ff3b30', 0.38 + (CALM ? 0 : 0.08 * Math.sin(time * 14 + z.id))];
+  else if (ZTYPE[z.k].tint) o.wash = ZTYPE[z.k].tint;
   if (!z.dead && z.toss > 0) y -= Math.sin((1 - z.toss / 0.9) * PI) * 64;
   if ((!z.dead || z.dt < 0.8) && !z.abduct) shadow(z.x, z.y, z.h * 0.3);
+  if (z.ghost && !z.dead) { ctx.globalAlpha = 0.55 * (1 - z.ghost.t / 0.35); chr(zFrame(z), z.ghost.x, y, sc, {flip: true, wash: ['#c9b0ff', 0.85]}); ctx.globalAlpha = 1; }   // where a blinker just was
   chr(zFrame(z), z.x, y, sc, o);
+  if (!z.dead) zombieGear(z, y);
   if (ZTYPE[z.k].boss && !z.dead) spr('crown', z.x - z.h * 0.04, z.y - z.h * 0.98 + (CALM ? 0 : Math.sin(z.at * 4) * 1.5), z.h * 0.34, {rot: -0.12});
   if (z.burn > 0 && !z.dead) spr('ic_fire', z.x, z.y - z.h - 6, 13, {rot: CALM ? 0 : Math.sin(time * 9 + z.id) * 0.3});
   if (wi === 3 && !z.dead) helmet(z.x - z.h * 0.03, z.y - z.h * 0.74, z.h * 0.3);
@@ -1420,10 +1501,12 @@ function drawLane() {
   for (const b of booms) if (b.t >= 0) spr('boom' + Math.min(8, Math.floor(b.t / b.dur * 9)), b.x, b.y, b.size);
   // health bars under zombies, clear of faces
   for (const z of zombies) {
-    if (z.dead || z.hp >= z.maxHp) continue;
+    const gear = z.arm + z.shield;
+    if (z.dead || (z.hp >= z.maxHp && gear >= z.gear0)) continue;
     const w = ZTYPE[z.k].boss ? 60 : z.h > 70 ? 34 : 24, x = z.x - w / 2, y = z.y + 4, f = clamp(z.hp / z.maxHp, 0, 1);
     ctx.fillStyle = OUT; rr(x - 1.5, y - 1.5, w + 3, 8, 4); ctx.fill();
     ctx.fillStyle = '#ff6b6b'; rr(x, y, Math.max(3, w * f), 5, 2.5); ctx.fill();
+    if (gear > 0) { ctx.fillStyle = OUT; rr(x - 1.5, y + 6, w + 3, 7, 3.5); ctx.fill(); ctx.fillStyle = z.shield > 0 ? '#d9a05e' : '#ffcf40'; rr(x, y + 7.5, Math.max(3, w * gear / z.gear0), 4, 2); ctx.fill(); }   // what is left of a hat or a plank
   }
   if (run) drawHeroPills();
   ctx.restore();
@@ -1561,6 +1644,7 @@ function drawCabinet() {
 function drawBoard() {
   const bw = COLS * CELL, bh = ROWS * CELL;
   well(BX - 5, BY - 5, bw + 10, bh + 10, 9);
+  if (scr === 'play' && turboOn()) turboBack(bw, bh);
   if (scr === 'play' && run.streak > 0) {      // streak meter, on the rim above the board
     const lit = Math.min(STREAK_PIPS, run.streak - 1), x0 = BX + 1, y0 = BY - 15.5;
     ctx.save(); if (run.miss > 0) ctx.globalAlpha = 0.55;
@@ -1598,6 +1682,11 @@ function drawBoard() {
     let gy = p.y; while (fits(p, p.rot, p.x, gy + 1)) gy++;
     if (gy > p.y) { ctx.strokeStyle = 'rgba(255,255,255,.38)'; ctx.lineWidth = 2; for (const [cx, cy] of cellsOf(p, p.rot, p.x, gy)) if (cy >= 0) { rr(BX + cx * CELL + 2.5, BY + cy * CELL + 2.5, CELL - 5, CELL - 5, 5); ctx.stroke(); } }
     const d = PIECES[p.t];
+    if (scr === 'play' && turboOn() && !CALM) {      // Turbo: the falling shape leaves a trail
+      ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, bw, bh); ctx.clip();
+      for (let g = 2; g >= 1; g--) { ctx.globalAlpha = 0.13 * (3 - g); for (const [cx, cy] of cellsOf(p)) drawCell({s: d.s, sp: 0}, BX + cx * CELL, BY + (cy - g * 0.7) * CELL, CELL); }
+      ctx.restore();
+    }
     cellsOf(p).forEach(([cx, cy], i) => { if (cy >= 0) drawCell({s: d.s, sp: p.sp && p.sp.i === i ? p.sp.k : 0}, BX + cx * CELL, BY + cy * CELL, CELL); });
   }
   for (const d of debris) if (d.t >= 0) spr(d.s, d.x, d.y, CELL, {rot: d.rot});
@@ -1615,12 +1704,51 @@ function drawBoard() {
     drawTurboHint();
   }
   if (scr === 'play' && turboOn()) {      // Turbo is on: a bar across the top of the board
-    const w = turboOwned() ? 96 : 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = 1, low = false;
+    turboFront(bw, bh);
+    const w = turboOwned() ? 96 : 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = 1, low = false, pz = CALM ? 1 : 1 + 0.07 * Math.sin(time * 9);
+    ctx.save(); ctx.translate(x + w / 2, y + 12); ctx.scale(pz, pz); ctx.translate(-(x + w / 2), -(y + 12));
     ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(x, y + 3, w, 24, 12); ctx.fill(); ctx.fillStyle = low ? '#ffffff' : CREAM; rr(x, y, w, 24, 12); ctx.fill();
     ctx.save(); rr(x, y, w, 24, 12); ctx.clip(); ctx.fillStyle = '#ffcf40'; ctx.fillRect(x, y, w * u, 24); ctx.restore();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(x, y, w, 24, 12); ctx.stroke();
     sprH('ic_bolt', x + 16, y + 12, 17); dtxt(turboOwned() ? 'TURBO' : 'TURBO  this wave', x + w / 2 + 8, y + 13, 13, OUT);
+    ctx.restore();
+    turboSlam(bw, bh);
   }
+}
+// Turbo on screen. While it is on: streaks race down the board behind the blocks, the rim of the board glows with lights
+// running round it, the falling shape leaves a trail and the label pulses. The moment it is earned: a flash, rays and a
+// big TURBO! slammed on the board. Turbo Mode from the shop is on all the time, so its lasting effects are drawn fainter.
+// With reduced motion asked for nothing moves: the rim glows and the label stays.
+function turboBack(bw, bh) {
+  const k = turboOwned() ? 0.55 : 1;
+  ctx.save(); ctx.beginPath(); ctx.rect(BX, BY, bw, bh); ctx.clip();
+  let g = ctx.createLinearGradient(0, BY, 0, BY + bh); g.addColorStop(0, 'rgba(255,207,64,' + 0.2 * k + ')'); g.addColorStop(0.7, 'rgba(255,207,64,0)'); ctx.fillStyle = g; ctx.fillRect(BX, BY, bw, bh);
+  if (!CALM) for (let i = 0; i < 14; i++) {
+    const sp = 540 + (i * 97) % 300, len = 50 + (i * 53) % 70, x = BX + 6 + ((i * 0.618 + 0.13) % 1) * (bw - 12), y = BY - len + (time * sp + i * 137) % (bh + len);
+    g = ctx.createLinearGradient(0, y, 0, y + len); g.addColorStop(0, 'rgba(255,244,190,0)'); g.addColorStop(1, 'rgba(255,244,190,' + 0.55 * k + ')');
+    ctx.fillStyle = g; ctx.fillRect(x - 1.5, y, 3, len);
+  }
+  ctx.restore();
+}
+function turboFront(bw, bh) {
+  const k = turboOwned() ? 0.6 : 1, pulse = CALM ? 0.8 : 0.6 + 0.4 * Math.sin(time * 9);
+  ctx.save(); ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(255,207,64,' + 0.32 * pulse * k + ')'; ctx.lineWidth = 14; rr(BX - 5, BY - 5, bw + 10, bh + 10, 9); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,221,96,' + 0.95 * k + ')'; ctx.lineWidth = 4; rr(BX - 5, BY - 5, bw + 10, bh + 10, 9); ctx.stroke();
+  if (!CALM) { ctx.setLineDash([18, 26]); ctx.lineDashOffset = -time * 170; ctx.strokeStyle = 'rgba(255,255,255,' + 0.9 * k + ')'; ctx.lineWidth = 4; rr(BX - 5, BY - 5, bw + 10, bh + 10, 9); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function turboSlam(bw, bh) {
+  const a = run.t - run.turboAt; if (CALM || a < 0 || a > 1.5) return;
+  const cx = BX + bw / 2, cy = BY + Math.min(bh * 0.36, 150), fade = a > 1.1 ? 1 - (a - 1.1) / 0.4 : 1;
+  ctx.save(); ctx.beginPath(); ctx.rect(BX - 5, BY - 5, bw + 10, bh + 10); ctx.clip();
+  if (a < 0.4) { ctx.fillStyle = 'rgba(255,244,190,' + 0.6 * (1 - a / 0.4) + ')'; ctx.fillRect(BX, BY, bw, bh); }
+  ctx.globalAlpha = 0.45 * fade; ctx.fillStyle = '#ffcf40';
+  for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + a * 1.6, R = Math.max(bw, bh); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(an - 0.07) * R, cy + Math.sin(an - 0.07) * R); ctx.lineTo(cx + Math.cos(an + 0.07) * R, cy + Math.sin(an + 0.07) * R); ctx.closePath(); ctx.fill(); }
+  const sc = a < 0.12 ? 2.6 - a / 0.12 * 1.75 : a < 0.22 ? 0.85 + (a - 0.12) / 0.1 * 0.25 : a < 0.3 ? 1.1 - (a - 0.22) / 0.08 * 0.1 : 1;
+  ctx.globalAlpha = fade; ctx.translate(cx, cy); ctx.rotate(-0.09); ctx.scale(sc, sc);
+  sprH('ic_bolt', 0, -52, 46); otxt('TURBO!', 0, 4, Math.min(60, bw * 0.215), '#ffcf40', OUT, 11); otxt('BLOCKS KEEP FALLING', 0, 46, 13.5, '#ffffff', OUT, 4);
+  ctx.restore();
 }
 // Under FIRING, while the board waits: how Turbo is earned.
 function drawTurboHint() {
@@ -1749,6 +1877,10 @@ function drawFx() {
   if (run && run.banner) {
     const b = run.banner, u = b.t / b.life, s = u < 0.1 ? 0.6 + u / 0.1 * 0.5 : u < 0.16 ? 1.1 - (u - 0.1) / 0.06 * 0.1 : 1;
     otxt(b.s, W / 2, LT + 34, 30 * s, b.col, OUT, 7);
+  }
+  if (run && run.note && scr === 'play') {      // under the wave banner: the class that has just joined, and its trick
+    const b = run.note, a = clamp(Math.min(b.t / 0.25, (b.life - b.t) / 0.4), 0, 1);
+    ctx.save(); ctx.globalAlpha = a; otxt(b.s, W / 2, LT + 68, 18, '#ffe14d', OUT, 5); otxt(b.s2, W / 2, LT + 89, 13, '#ffffff', OUT, 4); ctx.restore();
   }
 }
 
@@ -2005,7 +2137,7 @@ function drawStats() {
     ['First row cleared after', s.first < 0 ? '-' : s.first + ' s'], ['Ads at least', AD_GAP[adTier()] + ' s apart'], ['Ads between runs and worlds', String((s.ads.interstitial || [0, 0])[1])],
     ['Revive taken', took('revive')], ['New cards taken', took('new-cards')], ['Gold spin taken', took('golden-spin')], ['Double coins taken', took('double-coins')], ['Start boost taken', took('start-boost')], ['Free coins taken', took('free-coins')], ['Stamp card kept', took('keep-card')]];
   const hh = 52 + lh * rows.length + 50;
-  panel(x, y, w, hh, 16, '#ffffff'); dtxt('STATS', W / 2, y + 26, 22, OUT);
+  panel(x, y, w, hh, 16, '#ffffff'); dtxt('STATS', W / 2, y + 26, 22, OUT); txt('build ' + BUILD, x + w - 18, y + 27, 11.5, '#8a8aa0', 'right');
   rows.forEach((r, i) => { const yy = y + 56 + i * lh; txt(r[0], x + 18, yy, 13.5, '#5b5b6e', 'left'); dtxt(r[1], x + w - 18, yy, 14.5, OUT, 'right'); });
   const yb = y + 56 + rows.length * lh + 4; txt('Last runs, wave reached', x + 18, yb, 12, '#7b7b92', 'left'); dtxt(s.last.slice(-10).map(r => r[0]).join('  ') || '-', x + 18, yb + 19, 13.5, OUT, 'left');
   txt('tap to close', W / 2, y + hh + 20, 13, '#ffffff');
@@ -2110,7 +2242,7 @@ function drawWin() {
 }
 const R_BUZZ = () => [W / 2 - 100, H / 2 + 50, 200, 40];
 function drawPaused() {
-  ctx.fillStyle = 'rgba(53,53,65,.72)'; ctx.fillRect(0, 0, W, H); otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff');
+  ctx.fillStyle = 'rgba(53,53,65,.72)'; ctx.fillRect(0, 0, W, H); otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff'); txt('build ' + BUILD, W / 2, H - 16, 11.5, 'rgba(255,255,255,.6)');      // which build this is, for anyone checking they have the latest
   if (canBuzz()) { const b = R_BUZZ(); pill(b[0], b[1], b[2], b[3] - 4, save.haptic === false ? '#d9dcef' : CREAM); dtxt('VIBRATION: ' + (save.haptic === false ? 'OFF' : 'ON'), W / 2, b[1] + (b[3] - 4) / 2 + 1, 15, OUT); }
   save.goals.forEach((g, i) => { const d = goalDef(g), gy = H / 2 + 112 + i * 22; if (!d) return; ctx.fillStyle = g.done ? '#5ad16e' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(W / 2 - 96, gy, 5, 0, PI * 2); ctx.fill(); txt(d.text(g.n) + '   +' + goalCoins(g), W / 2 - 84, gy + 1, 13.5, '#ffffff', 'left'); });
 }
@@ -2250,7 +2382,7 @@ window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS,
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
   set manual(v) { manual = v; }, step(dt) { if (!ADS.busy) update(dt); }, draw,
-  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU, worldOf, worldOpens, WAVES_PER_WORLD, GOLD_EVERY, startWave, TEE, TEE_CORE, dayNum, cardRule, cardAtRisk, askKeep, R_KEEP, FREE_COINS, freeLeft, freeNext, askFree, R_FREE,
+  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU, worldOf, worldOpens, WAVES_PER_WORLD, GOLD_EVERY, startWave, TEE, TEE_CORE, get hero() { return hero; }, pickTarget, dropInterval, get DROP_START() { return DROP_START; }, set DROP_START(v) { DROP_START = v; }, get DROP_STEP() { return DROP_STEP; }, set DROP_STEP(v) { DROP_STEP = v; }, DROP_MIN, get CLASS_ON() { return CLASS_ON; }, set CLASS_ON(v) { CLASS_ON = v; }, CLASSES, horde, damage, zcost, get CLASS_X() { return CLASS_X; }, set CLASS_X(v) { CLASS_X = v; }, dayNum, cardRule, cardAtRisk, askKeep, R_KEEP, FREE_COINS, freeLeft, freeNext, askFree, R_FREE,
   COLS, PIECES, UPG, input, startRun, pickCard, tryMove, tryRotate, softStep, hardDrop, fits, cellsOf, cardRect, onDown, onMove, onUp, hurtHero, spawnZombie, R_PLAY, R_AGAIN,
 };
 })();
