@@ -39,12 +39,12 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
         for (let c = 0; c < 8; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 };
         if (keep) run.grid[R - 1][0] = { s: 'blk_red', sp: 0 };
         const tot0 = run.waveTotal, owe0 = run.owe, n0 = bs.floats.length;
-        run.piece = { t: 7, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true);
+        run.piece = { t: 6, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true);
         for (let i = 0; i < 24; i++) bs.step(1 / 60);
         const fl = bs.floats.map(f => f.s);
         return { streak: run.streak, miss: run.miss, darts: fl.filter(s => /^\+\d+$/.test(s)).pop(), words: fl.filter(s => !/^\+\d+$/.test(s)), added: run.waveTotal - tot0, owe: run.owe - owe0, banner: run.banner && run.banner.s, wave: run.wave, ph: bs.ph };
       },
-      miss() { const run = bs.run, R = this.R(); this.wipe(); run.piece = { t: 7, rot: 0, x: 4, y: R, sp: null }; bs.lockPiece(true); return { streak: run.streak, miss: run.miss }; },
+      miss() { const run = bs.run, R = this.R(); this.wipe(); run.piece = { t: 6, rot: 0, x: 4, y: R, sp: null }; bs.lockPiece(true); return { streak: run.streak, miss: run.miss }; },
       calm() { bs.zombies.length = 0; bs.run.spawnList.length = 0; bs.run.spawnList.push('w'); bs.run.spawnT = 999; bs.run.waveTotal = Math.max(1, bs.run.waveTotal); bs.run.ammo = 0; bs.run.specials.length = 0; },
     };
   };
@@ -56,7 +56,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('new player: no menu, a run is under way in the first world', r.scr === 'play' && r.first === true && r.wave === 1 && r.world === 0, r);
   await page.step(5);
   r = await page.evaluate(() => { const bs = window.__bs, p = bs.run.piece; return { z: bs.zombies.length, placed: bs.run.placed, t: p && p.t, queue: bs.run.queue.map(q => q.t), target: bs.firstTarget() }; });
-  check('opening: bar of five falls first, bar of three and single wait in NEXT', r.t === 6 && r.queue[0] === 0 && r.queue[1] === 7, r);
+  check('opening: bar of five falls first, bar of three and single wait in NEXT', r.t === 5 && r.queue[0] === 0 && r.queue[1] === 6, r);
   check('opening: outline marks the left five cells of the bottom row', r.target && r.target.length === 5 && r.target[0][0] === 0 && r.target[4][0] === 4, r.target);
   check('opening: no zombie comes before the first shape lands', r.z === 0 && r.placed === 0, r);
   await page.shot('p1_first_launch');
@@ -66,7 +66,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('opening: second outline is the next three cells', r.t === 0 && r.target && r.target.length === 3 && r.target[0][0] === 5, r);
   await place(5);
   r = await page.evaluate(() => { const bs = window.__bs; let k = 0; while (!bs.run.piece && k++ < 600) bs.step(1 / 60); bs.draw(); return { target: bs.firstTarget(), t: bs.run.piece.t }; });
-  check('opening: third outline is the last cell', r.t === 7 && r.target && r.target.length === 1 && r.target[0][0] === 8, r);
+  check('opening: third outline is the last cell', r.t === 6 && r.target && r.target.length === 1 && r.target[0][0] === 8, r);
   await page.shot('p1_first_outline');
   await place(8);
   await page.step(0.5);
@@ -123,7 +123,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     out.rows = bs.PIECES.map((_, t) => bs.bestRows(t));
     out.lowStack = bs.needHelp();
     bs.save.best = 10; out.under = bs.needHelp();
-    let hits = 0; for (let i = 0; i < 30; i++) { run.bag = all(); if (bs.kindPick() === 6) hits++; } out.kind = hits;
+    let hits = 0; for (let i = 0; i < 30; i++) { run.bag = all(); if (bs.kindPick() === 5) hits++; } out.kind = hits;
     // the bag is left alone, and with no row to finish (stack low) help has nothing to add
     run.bag = all(); const bag0 = run.bag.join(','); bs.kindPick(); bs.kindPick(); out.bagKept = run.bag.join(',') === bag0;
     T.wipe(); out.none = bs.kindPick(); for (let c = 5; c < 9; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 };
@@ -138,7 +138,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   });
   check('help: off on an empty board for a player with no best wave', a.empty === 0 && a.lowStack === 0, { empty: a.empty, low: a.lowStack });
   check('help: on when the run is three or more waves under best', a.under === 1 && a.back === 0, { under: a.under, back: a.back });
-  check('help: only the bar of five can finish that row, and it is the shape picked every time', a.rows[6] === 1 && a.rows.filter(x => x > 0).length === 1 && a.kind === 30, { rows: a.rows, kind: a.kind });
+  check('help: only the bar of five can finish that row, and it is the shape picked every time', a.rows[5] === 1 && a.rows.filter(x => x > 0).length === 1 && a.kind === 30 && a.rows.length === 11, { rows: a.rows, kind: a.kind });
   check('help: the bag is left as it was, and an empty board gets no extra shape', a.bagKept === true && a.none === -1, { none: a.none });
   check('help: on at 70% stack height, off just under it', a.high === 2 && a.justUnder === 0, { high: a.high, stack: a.stack, need: a.need, justUnder: a.justUnder });
   check('help: tall stack with no row to finish, a small shape is added', a.small === 40, a.small);

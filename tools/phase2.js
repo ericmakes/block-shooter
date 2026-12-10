@@ -180,7 +180,7 @@ const FAR = '[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":9999
 
   // ================= 7. vibration (same page: the stub records every call)
   a = await page.evaluate(() => {
-    const bs = window.__bs, T = window.T, o = {}, R = bs.L.ROWS - 1, clear = () => { const run = bs.run; for (const row of run.grid) row.fill(null); for (let c = 0; c < 8; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 }; run.grid[R - 1][0] = { s: 'blk_red', sp: 0 }; run.clearing = null; run.piece = { t: 7, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true); T.steps(0.4); };
+    const bs = window.__bs, T = window.T, o = {}, R = bs.L.ROWS - 1, clear = () => { const run = bs.run; for (const row of run.grid) row.fill(null); for (let c = 0; c < 8; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 }; run.grid[R - 1][0] = { s: 'blk_red', sp: 0 }; run.clearing = null; run.piece = { t: 6, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true); T.steps(0.4); };
     o.can = bs.canBuzz(); window.__vib.length = 0; clear(); o.onClear = window.__vib.length; o.first = window.__vib[0];
     bs.setPaused(true); bs.draw(); T.tap(bs.R_BUZZ); o.stillPaused = bs.paused; o.haptic = bs.save.haptic; o.stored = JSON.parse(localStorage.getItem('blockshooter.v1')).haptic;
     T.tap([10, 300, 20, 20]); o.resumed = !bs.paused; window.__vib.length = 0; clear(); bs.hurtHero(5); o.offCalls = window.__vib.length;

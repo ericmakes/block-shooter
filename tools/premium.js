@@ -39,7 +39,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // not owned: the board waits while he fires; ten clears in a row switch Turbo on until the wave is cleared
   page = await open('');
   const volleyOn = `(() => { const bs = window.__bs, run = bs.run; run.spawnT = 999; bs.zombies.length = 0; bs.spawnZombie('k'); const z = bs.zombies[0]; z.x = 330; z.hp = z.maxHp = 1e6; run.ammo = 400; run.hp = run.maxHp; for (let i = 0; i < 20; i++) bs.step(1 / 60); })()`;
-  const clearRow = `(() => { const bs = window.__bs, run = bs.run, R = bs.L.ROWS - 1; for (const row of run.grid) row.fill(null); for (let c = 0; c < 8; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 }; run.grid[R - 1][0] = { s: 'blk_red', sp: 0 }; run.clearing = null; run.piece = { t: 7, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true); for (let i = 0; i < 24; i++) bs.step(1 / 60); })()`;
+  const clearRow = `(() => { const bs = window.__bs, run = bs.run, R = bs.L.ROWS - 1; for (const row of run.grid) row.fill(null); for (let c = 0; c < 8; c++) run.grid[R][c] = { s: 'blk_blue', sp: 0 }; run.grid[R - 1][0] = { s: 'blk_red', sp: 0 }; run.clearing = null; run.piece = { t: 6, rot: 0, x: 8, y: R, sp: null }; bs.lockPiece(true); for (let i = 0; i < 24; i++) bs.step(1 / 60); })()`;
   await page.evaluate(() => { const bs = window.__bs; bs.startRun(); for (let i = 0; i < 40; i++) bs.step(1 / 60); }); await page.evaluate(volleyOn);
   r = await page.evaluate(() => { const bs = window.__bs; return { own: bs.turboOwned(), on: bs.turboOn(), volley: bs.volley(), move: bs.tryMove(1) }; });
   check('not owned: the board waits while he fires', !r.own && !r.on && r.volley && r.move === false, r);

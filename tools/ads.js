@@ -37,7 +37,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('none: provider', r.provider === 'none', r.provider);
   check('none: no rewarded offers', !r.canReward && !r.gold);
   check('none: death goes straight to game over', r.afterDeath === 'over' && !r.busy, r.afterDeath);
-  check('board is 9 wide, thirteen shapes of one to nine blocks, only one of them four-block', r.cols === 9 && r.sizes.join('') === '3623555149555' && r.sizes.filter(n => n === 4).length === 1, r.sizes);
+  check('board is 9 wide, eleven shapes of one to five blocks, only one of them four-block', r.cols === 9 && r.sizes.join('') === '32355514555' && r.sizes.filter(n => n === 4).length === 1, r.sizes);
   await page.context().close();
 
   // ---- 2. test provider

@@ -108,7 +108,6 @@ const FR = DATA.frames;
 // that its look-alike has in that game. The cup is the awkward one: with it the balance bots last about as long as they did with the first shape set.
 const PIECES = [
   {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_yellow'},                              // bar of three
-  {n: 3, c: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_blue'},        // brick, three by two
   {n: 2, c: [[0, 0], [1, 0]], s: 'blk_orange'},                                      // pair
   {n: 2, c: [[0, 0], [0, 1], [1, 1]], s: 'blk_green'},                               // corner of three
   {n: 3, c: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], s: 'blk_red'},                 // square with a tail
@@ -116,7 +115,6 @@ const PIECES = [
   {n: 5, c: [[0, 2], [1, 2], [2, 2], [3, 2], [4, 2]], s: 'blk_purple'},              // bar of five
   {n: 1, c: [[0, 0]], s: 'blk_pink'},                                                // single
   {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_red'},                         // square, two by two
-  {n: 3, c: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]], s: 'blk_orange'},   // square, three by three
   {n: 4, c: [[0, 1], [1, 1], [2, 1], [3, 1], [1, 2]], s: 'blk_blue'},                // long tee: a tee with one more block on one arm
   {n: 3, c: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], s: 'blk_green'},               // big corner
   {n: 3, c: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},              // cup
@@ -513,7 +511,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 23, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 24, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -645,7 +643,7 @@ function wheelOnScreen() {
   return false;
 }
 // A new player's first run opens with three fixed shapes that fill the bottom row: bar of five, bar of three, single.
-const FIRST = [6, 0, 7];
+const FIRST = [5, 0, 6];
 function firstTarget() {     // the cells the falling shape of that opening should land on; null once the opening is off script
   if (!run.first || run.placed >= FIRST.length || !run.piece || run.piece.t !== FIRST[run.placed]) return null;
   const r = ROWS - 1, from = [0, 5, 8][run.placed], to = [5, 8, 9][run.placed];
@@ -673,7 +671,7 @@ function bestRows(t) {       // the most rows shape t can finish with a straight
   }
   return best;
 }
-const SMALL = [7, 2, 0, 3];      // single, pair, bar of three, corner
+const SMALL = [6, 1, 0, 2];      // single, pair, bar of three, corner
 function kindPick() {            // a shape index, or -1 when help has nothing better than the bag
   let top = 0, pick = -1, ties = 0;
   for (let t = 0; t < PIECES.length; t++) { const n = bestRows(t); if (n > top) { top = n; pick = t; ties = 1; } else if (n === top && n > 0 && Math.random() < 1 / ++ties) pick = t; }
