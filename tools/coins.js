@@ -77,7 +77,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   r = await page.evaluate(() => { const bs = window.__bs, F = bs.DATA.frames, N = bs.DATA.danceN; let missing = 0, off = 0, total = 0;
     N.forEach((n, d) => { for (let i = 0; i < n; i++) { const f = F['hero_dance' + d + '_' + i]; total++; if (!f) missing++; else if (f[6] !== 1) off++; } });
     return { dances: N.length, total, missing, off, fps: bs.DATA.danceFps }; });
-  check('dances: eight loops, every frame present and on the dance sheet', r.dances === 8 && r.missing === 0 && r.off === 0 && r.fps >= 12, r);
+  check('dances: nine loops and the six katana poses, every frame present and on the dance sheet', r.dances === 10 && r.total === 162 && r.missing === 0 && r.off === 0 && r.fps >= 12, r);
   // one spell of dancing, stepped at 60 Hz for a full turn of the play list
   r = await page.evaluate(() => { const bs = window.__bs; bs.step(1 / 60); const all = bs.DANCE_DUR.reduce((a, b) => a + b, 0), seq = [];
     for (let i = 0; i < Math.round(all * 60); i++) { bs.step(1 / 60); seq.push(bs.heroFrame()); }
@@ -86,7 +86,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
       const q = i && /^hero_dance(\d+)_(\d+)$/.exec(seq[i - 1]); if (q && seq[i] !== seq[i - 1]) { changes++; if (q[1] === m[1] && (+q[2] + 1) % N[+m[1]] !== +m[2]) skips++; } }
     return { first: seq[0], slot: bs.run.danceSlot, want: bs.DANCE_LIST[bs.run.danceSlot], seen: Object.keys(seen).length, notDance, skips, perSec: +(changes / all).toFixed(1), swing: +(time[6] / all).toFixed(2), all: +all.toFixed(1) }; });
   check('dances: a spell starts on the dance at his place in the list', r.first.indexOf('hero_dance' + r.want + '_') === 0, r);
-  check('dances: all eight loops come round in one turn of the list', r.seen === 8 && r.notDance === 0, r);
+  check('dances: all nine loops come round in one turn of the list, and the katana poses never do', r.seen === 9 && r.notDance === 0 && r.swing > 0, r);
   check('dances: about fifteen frames a second and no frame skipped inside a loop', r.perSec > 13.5 && r.perSec <= 15.2 && r.skips === 0, r);
   check('dances: the side swing takes about a third of the time', r.swing > 0.3 && r.swing < 0.45, r);
   r = await page.evaluate(() => { const bs = window.__bs, was = bs.run.danceSlot; bs.run.ammo = 8; bs.step(1 / 60); const aim = bs.heroFrame(); bs.run.ammo = 0; bs.step(1 / 60); bs.step(1 / 60);

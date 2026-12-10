@@ -141,6 +141,24 @@ window.renderSet = async function (cfg) {
     parent.add(holder);
     muzzle = new THREE.Object3D(); muzzle.position.set(...(cfg.gun.muzzle || [0, 0, 0])); holder.add(muzzle);
   }
+  // A katana for the ninja frames, built from boxes like the other objects made for this game. It is held in the same hand
+  // as the blaster and shows only on the frames that ask for it (f.sword); cfg.sword: {node, pos, rot, scale}.
+  let sword = null;
+  if (root && cfg.sword) {
+    sword = new THREE.Group();
+    sword.add(at(box(0.11, 0.11, 0.44, 0x2b2b38), 0, 0, 0));                    // grip
+    sword.add(at(box(0.07, 0.07, 0.06, 0xf2b233), 0, 0, -0.24));                // pommel
+    sword.add(at(box(0.3, 0.3, 0.055, 0xf2b233, 0.02), 0, 0, 0.245));           // guard
+    let pz = 0.27, py = 0, ang = 0;                                              // the blade: three lengths, each turned a little more, so it curves
+    for (const [len, turn, hgt] of [[0.62, 0, 0.125], [0.56, 5, 0.12], [0.44, 6, 0.11], [0.2, 12, 0.075]]) {
+      ang += turn * Math.PI / 180; const dy = Math.sin(ang), dz = Math.cos(ang);
+      sword.add(at(box(0.075, hgt, len + 0.02, 0xeef2fa), 0, py + dy * len / 2, pz + dz * len / 2, -ang, 0, 0));
+      sword.add(at(box(0.081, 0.03, len + 0.02, 0xb9d9f2), 0, py + dy * len / 2 - Math.cos(ang) * hgt * 0.42, pz + dz * len / 2 + Math.sin(ang) * hgt * 0.42, -ang, 0, 0));   // the edge, a shade bluer
+      py += dy * len; pz += dz * len;
+    }
+    const S = cfg.sword; sword.position.set(...S.pos); sword.rotation.set(...S.rot.map(d => d * Math.PI / 180)); sword.scale.setScalar(S.scale ?? 1);
+    (root.getObjectByName(S.node || 'arm-right') || root).add(sword); sword.visible = false;
+  }
   const fore = [];
   if (root && cfg.elbows) for (const n of ['left', 'right']) { const a = root.getObjectByName('arm-' + n); if (a) fore.push(splitLimb(a, cfg.elbows, 'forearm-' + n)); }
   if (root && cfg.knees) for (const n of ['left', 'right']) { const l = root.getObjectByName('leg-' + n); if (l) fore.push(splitLimb(l, cfg.knees, 'shin-' + n)); }
@@ -162,6 +180,7 @@ window.renderSet = async function (cfg) {
     if (root && f.arm) { const arm = root.getObjectByName(f.arm.node || 'arm-right'); if (f.arm.set != null) arm.rotation.set(f.arm.set * Math.PI / 180, 0, 0); else arm.rotateX((f.arm.tilt || 0) * Math.PI / 180); }
     if (gunObj && f.gunRotX != null) gunObj.parent.rotation.x = f.gunRotX * Math.PI / 180;
     if (gunObj) gunObj.parent.visible = !f.gunAway;      // gunAway: the blaster is put away for this frame, both hands free
+    if (sword) sword.visible = !!f.sword;
     // free pose: {part: [rx, ry, rz] in degrees}, plus a hop, a side step, a lean and a turn of the whole figure
     for (const fa of fore) fa.rotation.set(0, 0, 0);
     if (root && f.pose) for (const n in f.pose) { const o = root.getObjectByName(n); if (o) o.rotation.set(...f.pose[n].map(d => d * Math.PI / 180)); }

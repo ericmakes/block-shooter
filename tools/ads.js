@@ -54,7 +54,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   r = await page.evaluate(() => { const bs = window.__bs; const q = bs.run.goldQ; bs.step(1 / 60); bs.step(1 / 60); const w = bs.run.wheel;
     return { q, busy: bs.ADS.busy, gold: w && w.gold, n: w && w.set.length, ranks: w && w.set.map(k => bs.SUPER[k].rank), again: bs.goldReady() }; });
   check('gold: reward queues a golden wheel', r.q === 1 && !r.busy && r.gold === true, r);
-  check('gold: wheel holds only rank 4 and 5', r.n === 8 && r.ranks.every(x => x >= 4), r.ranks);
+  check('gold: wheel holds only rank 4 and 5, each prize twice', r.n === 10 && r.ranks.every(x => x >= 4), r.ranks);
   await page.step(1.2); await page.shot('d_golden_wheel');
   await page.step(2.6);
   r = await page.evaluate(() => { const bs = window.__bs; return { again: bs.goldReady(), visit: bs.visit(), sup: bs.run.supQ.concat(bs.run.sup ? [bs.run.sup.k] : []) }; });

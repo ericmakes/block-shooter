@@ -99,7 +99,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   await page.tap('R_PREMIUM'); await page.step(0.1);
   r = await page.evaluate(() => { const bs = window.__bs; return { premium: bs.save.premium, skins: bs.SKINS.every(k => bs.ownsSkin(k.id)), moves: bs.MOVES.every(m => bs.moveOn(m.d)), boosts: bs.SHOP.map(x => x.id + (bs.save.shop[x.id] || 0)).join(','),
     turbo: bs.turboOwned(), adFree: bs.adFree(), list: bs.DANCE_LIST.join(','), later: bs.ownsSkin('a_skin_added_next_year'), bank: bs.save.bank }; });
-  check('Premium on: every skin, every move, Turbo and no ads', r.premium && r.skins && r.moves && r.turbo && r.adFree && r.list === '6,0,2,6,3,7,6,1,5,6,4', r);
+  check('Premium on: every skin, every move, Turbo and no ads', r.premium && r.skins && r.moves && r.turbo && r.adFree && r.list === '6,8,0,6,2,3,6,7,1,6,5,4', r);
   check('Premium on: a skin added later is owned too, and no coins were taken', r.later === true && r.bank === 0, r);
   await page.shot('g_premium_on');
   await page.evaluate(() => { const bs = window.__bs; bs.tapSkin(7); bs.shopTab = 0; }); await page.step(0.1); await page.shot('h_boosts_premium');

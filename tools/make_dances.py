@@ -14,6 +14,7 @@ cfg = {k: hero[k] for k in ('size', 'char', 'yaw', 'pitch', 'span', 'cy', 'cx', 
 cfg['elbows'] = -0.45        # local height of the cut in each arm
 cfg['knees'] = -0.5          # and in each leg
 cfg['layers'] = 1            # arms pass in front of or behind the body, never through it
+cfg['sword'] = {'node': 'arm-right', 'pos': [-0.2, -1.02, 0.02], 'rot': [35, 0, 0], 'scale': 1}   # the katana of the ninja frames, in the blaster's hand
 FPS = 15
 FACE = -36                   # turn towards the viewer while dancing
 FRONT = 6 - cfg['yaw']       # facing the viewer almost square on
@@ -29,7 +30,7 @@ def mix(p, q, u):
 EASE = {'cos': lambda u: (1 - math.cos(math.pi * u)) / 2, 'out': lambda u: 1 - (1 - u) ** 3, 'lin': lambda u: u,
         'snap': lambda u: (lambda v: v * v * v * (v * (6 * v - 15) + 10))(u)}      # snap: lingers at each end, quick through the middle
 
-def dance(d, n, keys=None, fn=None, post=None, turn=FACE, gun_away=False):
+def dance(d, n, keys=None, fn=None, post=None, turn=FACE, gun_away=False, sword=False):
     """keys: [(time 0..1, pose, ease towards the next key)], looping; or fn(u) -> pose. n frames."""
     counts.append(n)
     if ONLY is not None and d != ONLY: return
@@ -48,7 +49,8 @@ def dance(d, n, keys=None, fn=None, post=None, turn=FACE, gun_away=False):
         pose.update({'leg-left': [-kl, p['twist'], p['spread'] + sway], 'shin-left': [2 * kl, 0, 0], 'leg-right': [-kr, p['twist'], -p['spread'] + sway], 'shin-right': [2 * kr, 0, 0]})
         drop = -LEG * (1 - math.cos(math.radians(min(kl, kr))) * math.cos(math.radians(sway)))   # keep the straighter leg's foot on the ground
         f = {'id': 'dance%d_%d' % (d, i), 'clips': [], 'gunRotX': 90, 'turn': turn, 'pose': pose, 'dx': round(p['dx'] + p['hip'], 4), 'dy': round(p['bob'] + drop, 4), 'lean': round(p['lean'], 2), 'layer': {'arm-left': -1 if p['zL'] < 0 else 1, 'arm-right': -1 if p['zR'] < 0 else 1}}
-        if gun_away: f['gunAway'] = 1
+        if gun_away or sword: f['gunAway'] = 1
+        if sword: f['sword'] = 1
         frames.append(f)
 
 S = lambda u: math.sin(2 * math.pi * u)
@@ -115,6 +117,28 @@ def bs(u):
     return P(aL=[-24, 0, 16 + 46 * s], fL=[-66, 0, 0], aR=[-24, 0, -16 + 46 * s], fR=[-66, 0, 0], torso=[0, 8 * s, -9 * s], head=[8 * abs(c), 0, 14 * s],
              kl=6 + 22 * max(0, -s), kr=6 + 22 * max(0, s), spread=5, hip=-0.14 * s, dx=0.16 * s, lean=3 * s)
 dance(7, 16, fn=bs)
+
+# 8 six seven: both forearms held out in front, the hands going up and down against each other as if weighing two things,
+#   with a bounce in the knees and the head tipping from side to side. Faced square on, the blaster put away so both hands
+#   are free. The hands change over twice a loop.
+def sx(u):
+    s = S(2 * u); w = S(u); k = 9 + 8 * abs(S(2 * u))
+    return P(aL=[-26 - 16 * s, 0, 22], fL=[-70 - 34 * s, 0, 0], aR=[-26 + 16 * s, 0, -22], fR=[-70 + 34 * s, 0, 0],
+             head=[4, 0, 11 * w], torso=[2, 0, -4 * s], kl=k, kr=k, spread=6, hip=-0.05 * w, lean=1.5 * w)
+dance(8, 16, fn=sx, turn=-30, gun_away=True)
+
+# 9 not a dance: the six poses of the Ninja Strike wheel prize, katana in hand, faced as he stands in the lane. The game moves
+#   and turns them itself. 0 katana raised, 1 crouched ready, 2 tucked for the somersault, 3 the end of the first cut (down and
+#   forward), 4 the end of the second (up and back), 5 standing with the katana lowered and a fist on the hip.
+NINJA = [
+    P(aR=[-140, 0, -8], aL=[22, 0, 16], fL=[-24, 0, 0], head=[-14, 0, 0], torso=[-6, 0, 0], kl=5, kr=5, spread=7),
+    P(aR=[-58, 0, -8], fR=[-30, 0, 0], aL=[-40, 0, 20], fL=[-60, 0, 0], torso=[12, 0, 0], head=[-4, 0, 0], kl=30, kr=30, spread=9),
+    P(aR=[-70, 0, -10], fR=[-95, 0, 0], aL=[-70, 0, 10], fL=[-95, 0, 0], torso=[40, 0, 0], head=[30, 0, 0], kl=72, kr=72, spread=5),
+    P(aR=[-48, 0, 24], fR=[-8, 0, 0], aL=[40, 0, 18], fL=[-25, 0, 0], torso=[20, 18, 0], head=[-8, -10, 0], kl=8, kr=34, spread=12, dx=-0.5),   # set back so the blade stays in the picture
+    P(aR=[-118, 0, -42], fR=[-10, 70, 0], aL=[-20, 0, 28], fL=[-70, 0, 0], torso=[6, -22, 0], head=[-6, 12, 0], kl=22, kr=14, spread=11),
+    P(aR=[24, 0, -14], fR=[-12, 0, 0], aL=[8, 0, 40], fL=[-10, 0, -82], head=[-6, 0, 0], kl=4, kr=4, spread=6),
+]
+dance(9, len(NINJA), fn=lambda u: NINJA[int(round(u * len(NINJA)))], turn=0, sword=True)
 
 cfg['frames'] = frames
 json.dump([{'name': 'hero', 'cfg': cfg, 'counts': counts, 'fps': FPS}], open(out, 'w'), indent=1)

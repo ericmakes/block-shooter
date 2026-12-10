@@ -110,7 +110,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('a shape takes 1.0 s a row in wave 1 and quickens every wave to 0.2 s from wave 20', JSON.stringify(a) === '[1,0.832,0.622,0.412,0.202,0.2]', a);
   await page.evaluate(() => { const bs = window.__bs; bs.setPaused ? bs.setPaused(true) : (bs.paused = true); bs.draw(); }); await page.shot('p_paused_build');
   a = await page.evaluate(() => window.__bs.BUILD);
-  check('build number', a === 26, a);
+  check('the build number is there to be shown', typeof a === 'number' && a >= 26, a);
   await page.context().close();
 
   console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');

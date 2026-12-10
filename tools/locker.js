@@ -31,8 +31,8 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   let page = await open('', { width: 390, height: 844 });
   let r = await page.evaluate(() => { const bs = window.__bs; return { skin: bs.save.skin, skins: bs.SKINS.map(k => bs.ownsSkin(k.id) ? 1 : 0).join(''), moves: bs.MOVES.map(m => bs.moveOn(m.d) ? 1 : 0).join(''), list: bs.DANCE_LIST.join(','),
     art: bs.SKINS.filter(k => k.id !== 'classic').map(k => Object.keys(bs.DATA.skins[k.id] || {}).length).join(','), pics: bs.SKINS.filter(k => !bs.DATA.frames['skinpic_' + k.id]).length }; });
-  check('new player: standard skin, only the three free moves', r.skin === 'classic' && r.skins === '10000000' && r.moves === '11100000' && r.list === '2,1,5', r);
-  check('every skin has all 156 frames listed and a portrait', r.art === '156,156,156,156,156,156,156' && r.pics === 0, r);
+  check('new player: standard skin, only the three free moves', r.skin === 'classic' && r.skins === '10000000' && r.moves === '111000000' && r.list === '2,1,5', r);
+  check('every skin has all 178 frames listed and a portrait', r.art === '178,178,178,178,178,178,178' && r.pics === 0, r);
 
   // ---- the shop's tabs
   await page.evaluate(() => { const bs = window.__bs; bs.scr = 'shop'; }); await page.step(0.1); await page.shot('a_boosts');
@@ -86,10 +86,10 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   // ---- every skin, worn in the lane and in the shop
   for (const id of ['violet', 'grandpa', 'pirate', 'agent', 'dummy', 'robot']) {
     page = await open('', { width: 390, height: 844 });
-    r = await page.evaluate((id) => { const bs = window.__bs; bs.save.bank = 9000; const i = bs.SKINS.findIndex(k => k.id === id); bs.MOVES.forEach((m, j) => { if (!bs.ownsMove(m.d)) bs.tapMove(j); }); bs.scr = 'shop'; bs.shopTab = 1; return { ok: bs.tapSkin(i), price: bs.SKINS[i].price, bank: bs.save.bank, list: bs.DANCE_LIST.join(',') }; }, id);
+    r = await page.evaluate((id) => { const bs = window.__bs; bs.save.bank = 12000; const i = bs.SKINS.findIndex(k => k.id === id); bs.MOVES.forEach((m, j) => { if (!bs.ownsMove(m.d)) bs.tapMove(j); }); bs.scr = 'shop'; bs.shopTab = 1; return { ok: bs.tapSkin(i), price: bs.SKINS[i].price, bank: bs.save.bank, list: bs.DANCE_LIST.join(',') }; }, id);
     await page.waitForFunction((id) => window.__bs.skinReady(id) && window.__bs.danceReady, id);
     await page.step(1.2); await page.shot('h_' + id);
-    check('skin ' + id + ': bought, loaded, all eight moves on', r.ok && r.list === '6,0,2,6,3,7,6,1,5,6,4', r);
+    check('skin ' + id + ': bought, loaded, all nine moves on', r.ok && r.list === '6,8,0,6,2,3,6,7,1,6,5,4', r);
     await page.context().close();
   }
 
