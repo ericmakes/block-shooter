@@ -74,6 +74,20 @@ The game cannot take money itself. A host sells Premium: a portal page or app wr
 
 Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and follows the host's pause and sound switches. Still to do for a Playables build: add the SDK script tag before the game script, move the save to `ytgame.game.saveData`/`loadData`, send the score, and run the Playables test suite. The Playables path has only been run against a mock of the SDK.
 
+## Analytics
+
+- Off until a Mixpanel project token is put between the two `/*MP*/` marks of `MP_TOKEN` in `src/index.src.html` and the page is rebuilt. A project token is meant to be public: it only lets a client send events.
+- What is sent: anonymous, run-level events to Mixpanel's `/track` endpoint. `Session Start`, `Run Start`, `Run End` (wave reached, won or not, time, counts), `Win`, `Ad Offer` (once a run for each placement) and `Ad Taken`, `Shop Buy`, `Goal Done`, `Award Claim`, `Daily Spin`. Every event carries a random id kept in the save, the build number, the host, `env` (`prod` on the live host, `app` in a wrapper, `other` elsewhere), the kind of operating system, screen size, language, and the player's lifetime counters. Nothing personal is read.
+- Never sent: without a token, from localhost, to headless browsers and link-preview fetchers, inside YouTube Playables (outside calls are not allowed there), when the browser sends Global Privacy Control or Do Not Track, or after `BlockShooter.setTracking(false)`.
+- Events wait in a queue of their own in localStorage (`blockshooter.mpq`), go out in batches of up to 40 at boot, at the end of a run, when the page is hidden and every 15 seconds, and are kept through play without a connection for up to five days, the endpoint's limit. A failed call is tried again with a growing wait; after four failures, or a 4xx answer, the batch is let go.
+- A project with EU data residency needs `MP_HOST` set to `https://api-eu.mixpanel.com`.
+- `site/privacy.html` says what is collected. It has not been reviewed by a lawyer.
+- Not checked against the real service: the request format follows Mixpanel's reference and the checks answer every call themselves.
+
+## Sharing
+
+- `site/og.png` (1200 x 630) is the picture chat apps and social sites show for the link; it is made from two screenshots of the game and the game's own fonts. `site/icon-192.png` and `site/apple-touch-icon.png` are the tab and home-screen icons, made from the shooter's sprite. The tags are in the head of the page.
+
 ## Layout
 
 | Path | What it is |
@@ -84,6 +98,8 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 | `tools/make_skins.py` | Writes one render job per extra skin from `render/skins.json`: the shooter's frames and the dance frames on another character of the pack. |
 | `tools/test.js`, `worlds.js`, `ads.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, the ad adapter, touch gestures, keyboard. |
 | `render/` | three.js page and driver that render the blocky shooter, his dances (`job_dance.json`), the prop icons, and the blocky models made for this game (`job_models.json`: abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave). |
+| `site/og.png`, `site/icon-192.png`, `site/apple-touch-icon.png`, `site/privacy.html` | Link-preview picture, icons and the privacy page. |
+| `tools/analytics.js` | Headless Chrome checks of the analytics adapter; every call to Mixpanel is answered by the check itself. |
 | `netlify.toml` | Publish folder for Netlify. |
 
 ## Run it locally
@@ -116,6 +132,7 @@ node tools/premium.js "$PWD/site" /tmp/premium        # Turbo Mode and the Premi
 node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for free darts
 node tools/phase1.js "$PWD/site" /tmp/phase1          # first launch, streak and its charge, help, double coins, counters, ad gap
 node tools/phase2.js "$PWD/site" /tmp/phase2          # the ending, daily run, goals, awards, daily spin, start boost, vibration
+node tools/analytics.js "$PWD/site" /tmp/analytics    # analytics: silent by default, events, request format, retries, offline queue, opt-out
 node tools/bot10.js "$PWD/site" 2000 1500 '[{"name":"plain","step":0,"tax":1.6,"perfect":0,"help":0},{"name":"as built","step":0.1,"tax":1.6,"perfect":20,"help":1}]'   # balance passes side by side
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
@@ -162,3 +179,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 16. Shop prices on a steeper curve, 25,970 coins in all (5,100 before); Turbo Mode at 2,000.
 17. Turbo is earned at every tenth clear in a row and lasts to the end of the wave; Turbo Mode keeps it on always and costs 6,000. The TURBO button, its three waves and its recharge are gone.
 18. Wave curve eased: the gentler climb starts at wave 5, with 1% health and 0.5 of a walker a wave; in bot runs a run with nothing bought finishes about 30 times in 100 (8 before).
+19. Analytics adapter for Mixpanel, off until a project token is set; link-preview picture, icons and a privacy page.

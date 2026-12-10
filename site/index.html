@@ -5,7 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Block Shooter</title>
 <meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Super-spin blocks spin a wheel of ranked super powers, from a coin shower up to a tornado or flying saucer, and the game moves through backyard, ice, lava and space worlds. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
-<link rel="icon" href="data:,">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Block Shooter">
+<meta property="og:description" content="Drop blocks, clear rows, load darts and stop the zombies. 20 waves, four worlds, free to play in the browser.">
+<meta property="og:url" content="https://block-shooter-game.netlify.app/">
+<meta property="og:image" content="https://block-shooter-game.netlify.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b3350">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 @font-face{font-family:"Lilita One";src:url(assets/fonts/lilita-one-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Fredoka";src:url(assets/fonts/fredoka-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
@@ -171,7 +181,7 @@ function turboEarn() { if (turboOn()) return; run.turbo = 1; play('star', 0.8); 
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
   if (lv >= it.max || save.bank < it.price[lv]) { play('deny', 0.5); return false; }
-  save.bank -= it.price[lv]; save.shop[it.id] = lv + 1; persist(); sfx.pick(); bump.coin = 1; return true;
+  save.bank -= it.price[lv]; save.shop[it.id] = lv + 1; persist(); sfx.pick(); bump.coin = 1; MP.track('Shop Buy', {kind: 'boost', item: it.id, level: lv + 1, price: it.price[lv]}); return true;
 }
 
 // Skins and dance moves, unlocked with banked coins on the SKINS and MOVES tabs of the shop.
@@ -191,13 +201,13 @@ function ownsMove(d) { const m = MOVES.find(x => x.d === d); return !!m && (m.pr
 function moveOn(d) { return ownsMove(d) && !save.off[d]; }
 function tapSkin(i) {
   const k = SKINS[i]; if (!k) return false;
-  if (!ownsSkin(k.id)) { if (save.bank < k.price) { play('deny', 0.5); return false; } save.bank -= k.price; save.own.s[k.id] = 1; bump.coin = 1; }
+  if (!ownsSkin(k.id)) { if (save.bank < k.price) { play('deny', 0.5); return false; } save.bank -= k.price; save.own.s[k.id] = 1; bump.coin = 1; MP.track('Shop Buy', {kind: 'skin', item: k.id, level: 1, price: k.price}); }
   else if (save.skin === k.id) { sfx.ui(); return true; }
   save.skin = k.id; needSkin(k.id); persist(); sfx.pick(); return true;
 }
 function tapMove(i) {
   const m = MOVES[i]; if (!m) return false;
-  if (!ownsMove(m.d)) { if (save.bank < m.price) { play('deny', 0.5); return false; } save.bank -= m.price; save.own.m[m.d] = 1; delete save.off[m.d]; bump.coin = 1; }
+  if (!ownsMove(m.d)) { if (save.bank < m.price) { play('deny', 0.5); return false; } save.bank -= m.price; save.own.m[m.d] = 1; delete save.off[m.d]; bump.coin = 1; MP.track('Shop Buy', {kind: 'move', item: m.name, level: 1, price: m.price}); }
   else if (!save.off[m.d]) { if (MOVES.filter(x => moveOn(x.d)).length < 2) { play('deny', 0.5); return false; } save.off[m.d] = 1; }   // one move always stays on
   else delete save.off[m.d];
   persist(); danceSetup(); if (moveOn(m.d)) { showMove = {d: m.d, t0: time}; sfx.pick(); } else { showMove = null; sfx.ui(); }
@@ -323,7 +333,7 @@ if (!MOVES.some(m => moveOn(m.d))) save.off = {};
 const STAT0 = () => ({days: 0, day: '', runs: 0, secs: 0, last: [], ads: {}, streak: 0, first: -1});
 save.stat = Object.assign(STAT0(), save.stat && typeof save.stat === 'object' ? save.stat : {});
 if (!Array.isArray(save.stat.last)) save.stat.last = []; if (!save.stat.ads || typeof save.stat.ads !== 'object') save.stat.ads = {};
-function statAd(id, k) { const a = save.stat.ads; if (!Array.isArray(a[id])) a[id] = [0, 0]; a[id][k]++; }   // [offered, taken]
+function statAd(id, k) { const a = save.stat.ads; if (!Array.isArray(a[id])) a[id] = [0, 0]; a[id][k]++; MP.ad(id, k); }   // [offered, taken]
 function statDay() { const d = new Date(), key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (save.stat.day !== key) { save.stat.day = key; save.stat.days++; } }
 const isNew = () => !save.tut && !save.stat.runs;
 
@@ -366,7 +376,7 @@ function goalsFill() {      // keep three: drop the ones that are met or no long
 function goalsTick() {
   if (!run || scr !== 'play') return;
   for (const g of save.goals) if (!g.done && goalDef(g) && goalDef(g).val(run) >= g.n) {
-    g.done = true; const c = goalCoins(g); save.bank += c; run.goalCoins += c; persist();
+    g.done = true; const c = goalCoins(g); save.bank += c; run.goalCoins += c; persist(); MP.track('Goal Done', {goal: g.id, target: g.n, coins: c, wave: run.wave});
     floats.push({s: 'GOAL  +' + c, x: BX + COLS * CELL / 2, y: BY + 46, t: 0, life: 1.5, col: '#9be7ff', size: 21, rise: 16}); play('star', 0.7, 1.1); buzz([15, 30, 15]);
   }
 }
@@ -391,7 +401,7 @@ const awardState = a => save.awards[a.id] ? 2 : a.val() >= a.n ? 1 : 0;     // 2
 const awardsReady = () => AWARDS.filter(a => awardState(a) === 1).length;
 function claimAward(i) {
   const a = AWARDS[i]; if (!a || awardState(a) !== 1) { play('deny', 0.4); return false; }
-  save.awards[a.id] = 1; save.bank += a.coins; bump.coin = 1; persist(); sfx.coin(); play('star', 0.6); buzz(20); return true;
+  save.awards[a.id] = 1; save.bank += a.coins; bump.coin = 1; persist(); sfx.coin(); play('star', 0.6); buzz(20); MP.track('Award Claim', {award: a.id, coins: a.coins}); return true;
 }
 
 // Daily run: one a day, the same shapes and waves for everyone on that date, always from the Backyard, with no help and no
@@ -409,7 +419,7 @@ function spinGo() {
   const left = spinLeft(), seg = PI * 2 / SPIN_PRIZES.length;
   const go = () => {
     if (save.spin.day !== dayKey()) { save.spin.day = dayKey(); save.spin.n = 0; }
-    save.spin.n++; const idx = irnd(SPIN_PRIZES.length), a0 = spin ? spin.a1 % (PI * 2) : 0;
+    save.spin.n++; const idx = irnd(SPIN_PRIZES.length), a0 = spin ? spin.a1 % (PI * 2) : 0; MP.track('Daily Spin', {prize: SPIN_PRIZES[idx], spin_no: save.spin.n});
     spin = {t: 0, a0, a1: PI * 2 * 5 - (idx + 0.5) * seg + rnd(-0.3, 0.3) * seg, idx, done: false, last: -1}; persist(); sfx.card();
   };
   if (left === 2) go(); else if (left === 1 && ADS.canReward()) ADS.rewarded('daily-spin').then(ok => { if (ok && spinLeft() === 1) go(); }); else play('deny', 0.5);
@@ -422,10 +432,84 @@ function spinTick(dt) {
   if (spin.t >= SPIN_T) { spin.done = true; save.bank += SPIN_PRIZES[spin.idx]; bump.coin = 1; persist(); sfx.coin(); play('star', 0.7); buzz([20, 40, 20]); }
 }
 function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringify(save)); } catch (e) {} }
+// ---------- analytics
+// Anonymous play events (a run starts, a run ends, an ad is offered or taken, something is bought), sent to Mixpanel's /track
+// endpoint once a project token is set below. Nothing is sent without a token, from a developer machine, to headless
+// browsers and link-preview fetchers, inside YouTube Playables (calls to outside services are not allowed there), or when
+// the browser asks not to be tracked or the host switched it off (BlockShooter.setTracking(false)). The id is a random
+// string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
+// so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
+// Run-level only: one event a move would use up a free plan's allowance with a small audience.
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 19, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
+const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
+const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
+const MP = {
+  tok: MPT ? String(MPT.token || '') : MP_TOKEN, force: !!(MPT && MPT.force), q: [], busy: false, wait: 0, tries: 0, seen: {}, t: 0, sent: 0,
+  on() {
+    if (!this.tok || save.noTrack) return false;
+    if (this.force) return true;
+    try {
+      if (ADS.yt()) return false;
+      if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return false;
+      if (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname)) return false;
+      if (/HeadlessChrome|Lighthouse|bot\b|crawl|spider|facebookexternalhit|preview/i.test(navigator.userAgent || '')) return false;
+    } catch (e) { return false; }
+    return true;
+  },
+  id() { if (typeof save.aid !== 'string' || save.aid.length < 16) { save.aid = uid(); persist(); } return save.aid; },
+  env() { try { return ADS.bridge() || /^(capacitor|ionic|file):$/.test(location.protocol) ? 'app' : PROD_HOSTS.indexOf(location.hostname) >= 0 ? 'prod' : 'other'; } catch (e) { return 'other'; } },
+  base() {
+    const st = save.stat, ua = navigator.userAgent || '';
+    return {
+      mp_lib: 'bs', build: BUILD, env: this.env(), host: location.hostname || location.protocol, platform: ADS.bridge() ? 'app' : 'web',
+      $os: /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac OS X' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Other',
+      $screen_width: screen.width, $screen_height: screen.height, lang: (navigator.language || '').slice(0, 5),
+      in_app: /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger/.test(ua),
+      runs: st.runs, days: st.days, best: save.best || 0, bank: save.bank || 0, premium: !!save.premium, no_ads: !!save.noAds,
+    };
+  },
+  track(name, props) {
+    if (!this.on()) return;
+    const id = this.id();
+    this.q.push({event: name, properties: Object.assign({token: this.tok, distinct_id: id, $device_id: id, time: Date.now(), $insert_id: uid()}, this.base(), props || {})});
+    while (this.q.length > 300) this.q.shift();
+    this.keep();
+  },
+  // an offer is counted once a run for each placement: the new-cards offer alone comes up at every draft
+  ad(id, k) {
+    if (!k) { const key = id + ':' + (run && scr === 'play' ? 'r' : 'm'); if (this.seen[key]) return; this.seen[key] = 1; }
+    this.track(k ? 'Ad Taken' : 'Ad Offer', {placement: id, wave: run && scr !== 'menu' ? run.wave : 0, ad_free: adFree(), provider: ADS.provider()});
+  },
+  keep() { try { localStorage.setItem('blockshooter.mpq', JSON.stringify(this.q)); } catch (e) {} },
+  load() { try { const a = JSON.parse(localStorage.getItem('blockshooter.mpq') || '[]'); if (Array.isArray(a)) this.q = a.filter(e => e && typeof e.event === 'string' && e.properties && e.properties.$insert_id).slice(-300); } catch (e) {} },
+  flush() {
+    if (this.busy || !this.q.length || !this.on() || Date.now() < this.wait) return;
+    try { if (navigator.onLine === false) return; } catch (e) {}
+    const old = Date.now() - 5 * 86400e3; this.q = this.q.filter(e => e.properties.time > old);
+    const batch = this.q.slice(0, 40); if (!batch.length) { this.keep(); return; }
+    const ids = {}; for (const e of batch) ids[e.properties.$insert_id] = 1;
+    const drop = () => { this.q = this.q.filter(e => !ids[e.properties.$insert_id]); };
+    const done = ok => {
+      this.busy = false;
+      if (ok) { drop(); this.sent += batch.length; this.tries = 0; this.wait = 0; }
+      else { this.tries++; if (this.tries >= 4) { drop(); this.tries = 0; } this.wait = Date.now() + Math.min(60000, 2000 * Math.pow(2, this.tries)); }   // blocked for good (an ad blocker, say): let it go
+      this.keep();
+    };
+    let body; try { body = 'data=' + encodeURIComponent(b64(JSON.stringify(batch))); } catch (e) { drop(); this.keep(); return; }
+    this.busy = true;
+    try {
+      fetch(MP_HOST + '/track?ip=1&verbose=1', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body, keepalive: true, credentials: 'omit'})
+        .then(r => r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429))   // a 4xx is not retried: the events are let go
+        .then(done, () => done(false));
+    } catch (e) { done(false); }
+  },
+  tick(dt) { this.t += dt; if (this.t >= 15) { this.t = 0; this.flush(); } },
+};
 // Remove ads: the owned state lives in save.noAds. A host page or app wrapper sets it through window.BSAds.noAds or BlockShooter.setNoAds().
 { const b = ADS.bridge(); if (b && typeof b.noAds === 'boolean') save.noAds = b.noAds; if (b && typeof b.premium === 'boolean') save.premium = b.premium; }
 save.premium = !!save.premium;
-window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; }, setPremium(v) { setPremium(v); }, get premium() { return !!save.premium; }, stats() { return JSON.parse(JSON.stringify(save.stat)); } };
+window.BlockShooter = { setNoAds(v) { save.noAds = !!v; persist(); }, get noAds() { return !!save.noAds; }, setPremium(v) { setPremium(v); }, get premium() { return !!save.premium; }, stats() { return JSON.parse(JSON.stringify(save.stat)); }, setTracking(v) { save.noTrack = !v; if (!v) { MP.q = []; MP.keep(); } persist(); }, get tracking() { return MP.on(); } };
 
 let scr = 'menu', ph = 'play', time = 0, manual = false;
 let run = null, zombies = [], shots = [], parts = [], floats = [], flyers = [], coinsFx = [], booms = [], debris = [];
@@ -460,6 +544,7 @@ function startRun(mode) {
   if (run.first) { for (const t of FIRST) run.queue.push({t, sp: null}); run.count = FIRST.length; }   // a new player's opening
   else for (let i = 0; i < 3; i++) run.queue.push(makeNext());
   statDay();
+  MP.seen = {}; MP.track('Run Start', {mode: run.daily ? 'daily' : 'normal', run_no: save.stat.runs + 1, first: !!run.first, hp_lv: shopLv('hp'), darts_lv: shopLv('darts'), bonus_lv: shopLv('bonus'), turbo_owned: turboOwned(), skin: save.skin, world: run.w0});
   scr = 'play'; paused = false;
   startWave();
 }
@@ -713,7 +798,7 @@ function waveClear() {
   if (run.hp < run.maxHp) { run.hp = Math.min(run.maxHp, run.hp + 12); bump.hp = 1; }
   if (shopLv('bonus')) addCoins(hero.x + 14, hero.y - 56, 2 * shopLv('bonus'));
   buzz(25);
-  if (run.wave === END_WAVE && !run.won) { run.won = 1; save.wins++; run.coins += WIN_COINS; bump.coin = 1; persist(); setBanner('YOU WIN!', '#ffcf40', 1.6); play('star', 0.9); buzz([40, 60, 40, 60, 90]); }
+  if (run.wave === END_WAVE && !run.won) { run.won = 1; save.wins++; MP.track('Win', {secs: Math.round(run.t), wins: save.wins, mode: run.daily ? 'daily' : 'normal'}); run.coins += WIN_COINS; bump.coin = 1; persist(); setBanner('YOU WIN!', '#ffcf40', 1.6); play('star', 0.9); buzz([40, 60, 40, 60, 90]); }
 }
 function winKeep() { if (scr === 'play' && ph === 'win') { sfx.ui(); openDraft(); } }
 function openDraft() {
@@ -812,7 +897,10 @@ function endRun() {
   const st = save.stat; st.runs++; st.secs += Math.round(run.t); st.last.push([run.wave, Math.round(run.t)]); while (st.last.length > 20) st.last.shift();
   if (run.streakBest > st.streak) st.streak = run.streakBest;
   if (run.daily && !dailyDone()) { const i = save.daily.stamps % 7, c = STAMP_COINS[i]; save.daily.day = dayKey(); save.daily.stamps++; save.life.stamps++; save.bank += c; run.stamp = {n: i + 1, coins: c}; }
-  persist();
+  MP.track('Run End', {mode: run.daily ? 'daily' : 'normal', run_no: st.runs, wave: run.wave, won: run.won > 0, alive: run.hp > 0, secs: Math.round(run.t), kills: run.kills, rows: run.lines, placed: run.placed,
+    coins: run.coins, goal_coins: run.goalCoins, streak_best: run.streakBest, perfects: run.perfects, max_rows: run.maxRows, wheels: run.wheels, sp_used: run.spUsed, revived: !!run.revived,
+    boosted: !!run.boosted, turbo_owned: turboOwned(), new_best: !!run.newBest, first: !!run.first, world: wi});
+  persist(); MP.flush();
   input.left = input.right = input.down = false; input.touch = null;
 }
 function damage(z, d, col) {
@@ -2033,7 +2121,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = e.key; if (k === 'ArrowLeft' || k === 'a') input.left = false; else if (k === 'ArrowRight' || k === 'd') input.right = false; else if (k === 'ArrowDown' || k === 's') input.down = false; });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (scr === 'play') paused = true; if (ac) { try { ac.suspend(); } catch (e) {} } persist(); }
+  if (document.hidden) { if (scr === 'play') paused = true; if (ac) { try { ac.suspend(); } catch (e) {} } persist(); MP.flush(); }
   else if (!paused && ac) { try { ac.resume(); } catch (e) {} }
 });
 
@@ -2041,8 +2129,8 @@ document.addEventListener('visibilitychange', () => {
 let last = 0;
 function frame(ts) {
   const dt = last ? Math.min(0.034, Math.max(0, (ts - last) / 1000)) : 0; last = ts;
-  if (!manual) ADS.tick(dt);
-  if (ready && !booted) { booted = true; if (isNew() && !manual && scr === 'menu') startRun(); }      // a new player goes straight into a run
+  if (!manual) { ADS.tick(dt); MP.tick(dt); }
+  if (ready && !booted) { booted = true; MP.load(); MP.track('Session Start', {new_player: isNew()}); MP.flush(); if (isNew() && !manual && scr === 'menu') startRun(); }      // a new player goes straight into a run
   if (!paused && !ADS.busy && ready && !manual) update(dt);
   draw();
   const yt = ADS.yt(); if (yt) { try { if (!ytFirst) { ytFirst = true; yt.game.firstFrameReady(); } if (ready && !ytReady) { ytReady = true; yt.game.gameReady(); } } catch (e) {} }
@@ -2062,6 +2150,7 @@ requestAnimationFrame(frame);
 window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS, goalsFill, goalsTick, goalCoins, goalDef, awardState, awardsReady, claimAward, awardRect, tabName, STAMP_COINS, dailyDone, startDaily, dayKey,
   SPIN_PRIZES, SPIN_T, spinLeft, spinCan, spinGo, spinTick, spinAngle, R_QUICK, R_PANEL, R_PANELGO, R_PANELX, R_WINGO, R_WINEND, winKeep, R_BOOST, boostShown, askBoost, R_BUZZ, canBuzz, buzz, waveHp, waveBudget, bossX, seeded, makeNext, quickOn,
   setPaused, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
+  get MP() { return MP; }, BUILD, PROD_HOSTS,
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
   STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
