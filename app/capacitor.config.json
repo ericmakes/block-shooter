@@ -1,0 +1,11 @@
+{
+  "appId": "com.ericmakes.blockshooter",
+  "appName": "Block Shooter",
+  "webDir": "../site",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#353541",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  }
+}

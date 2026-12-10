@@ -88,6 +88,14 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 
 - `site/og.png` (1200 x 630) is the picture chat apps and social sites show for the link; it is made from two screenshots of the game and the game's own fonts. `site/icon-192.png` and `site/apple-touch-icon.png` are the tab and home-screen icons, made from the shooter's sprite. The tags are in the head of the page.
 
+## iOS app (wrapper)
+
+- `app/` is a Capacitor 9 project that wraps `site/` as an iPhone app. Bundle id `com.ericmakes.blockshooter`, portrait only, iPhone only, status bar hidden, iOS 16 or later. The iOS project uses Swift Package Manager and needs Xcode 16 or later.
+- The game itself carries what the wrapper needs: it keeps clear of the notch and the home bar (`viewport-fit=cover` and the safe-area insets), sends vibration through the wrapper's Haptics plugin (iOS browsers have none), and its analytics runs inside an app although the app's page is served from "localhost".
+- After a change to `site/`: `cd app && npm install && npx cap sync ios` (the Capacitor CLI needs Node 24 or later), then build in Xcode from `app/ios/App/App.xcodeproj`. `ios/App/App/public` is a copy of `site/` made by that command and is not kept in git.
+- No ads and no purchases in the app yet: the game looks for `window.BSAds` and none is supplied, so every ad offer stays hidden.
+- Not built or run here: there is no Mac toolchain in the place this was put together. The stand-in checks in `tools/native.js` cover the game's side only.
+
 ## Layout
 
 | Path | What it is |
@@ -100,6 +108,8 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 | `render/` | three.js page and driver that render the blocky shooter, his dances (`job_dance.json`), the prop icons, and the blocky models made for this game (`job_models.json`: abominable snowman, twister, saucer, snow block, volcano, bolt, black hole, lava wave). |
 | `site/og.png`, `site/icon-192.png`, `site/apple-touch-icon.png`, `site/privacy.html` | Link-preview picture, icons and the privacy page. |
 | `tools/analytics.js` | Headless Chrome checks of the analytics adapter; every call to Mixpanel is answered by the check itself. |
+| `app/` | Capacitor project and the generated Xcode project for the iPhone app. |
+| `tools/native.js` | Headless Chrome checks of what the wrapper relies on (safe area, vibration through the wrapper, analytics inside an app), with a stand-in for the wrapper. |
 | `netlify.toml` | Publish folder for Netlify. |
 
 ## Run it locally
@@ -133,6 +143,7 @@ node tools/darts.js "$PWD/site" /tmp/darts            # the quiet charge for fre
 node tools/phase1.js "$PWD/site" /tmp/phase1          # first launch, streak and its charge, help, double coins, counters, ad gap
 node tools/phase2.js "$PWD/site" /tmp/phase2          # the ending, daily run, goals, awards, daily spin, start boost, vibration
 node tools/analytics.js "$PWD/site" /tmp/analytics    # analytics: silent by default, events, request format, retries, offline queue, opt-out
+node tools/native.js "$PWD/site" /tmp/native          # wrapper readiness: safe area, vibration through the wrapper, analytics inside an app
 node tools/bot10.js "$PWD/site" 2000 1500 '[{"name":"plain","step":0,"tax":1.6,"perfect":0,"help":0},{"name":"as built","step":0.1,"tax":1.6,"perfect":20,"help":1}]'   # balance passes side by side
 node tools/flick.js "$PWD/site"                         # touch gestures
 node tools/keys.js "$PWD/site" /tmp/desk                # keyboard
@@ -180,3 +191,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 17. Turbo is earned at every tenth clear in a row and lasts to the end of the wave; Turbo Mode keeps it on always and costs 6,000. The TURBO button, its three waves and its recharge are gone.
 18. Wave curve eased: the gentler climb starts at wave 5, with 1% health and 0.5 of a walker a wave; in bot runs a run with nothing bought finishes about 30 times in 100 (8 before).
 19. Analytics adapter for Mixpanel, off until a project token is set; link-preview picture, icons and a privacy page.
+20. Ready for a native wrapper (safe area, wrapper vibration, analytics inside an app) and a Capacitor iOS project in `app/`.

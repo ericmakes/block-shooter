@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Block Shooter</title>
 <meta name="description" content="Block Shooter is a bright cartoon arcade game in two halves: a falling-block puzzle at the bottom and a lawn defence lane at the top. Clearing rows loads foam darts for a blocky toy-figure shooter who fires at waves of goofy zombies, every third shape carries special ammo (bomb, fireball or freeze), and an upgrade is picked after each wave. The board waits while each volley is fired. Super-spin blocks spin a wheel of ranked super powers, from a coin shower up to a tornado or flying saucer, and the game moves through backyard, ice, lava and space worlds. Also findable as a block puzzle shooter, zombie lane defence or roguelike auto-battler.">
 <meta property="og:type" content="website">
@@ -21,11 +21,12 @@
 @font-face{font-family:"Fredoka";src:url(assets/fonts/fredoka-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 html,body{margin:0;height:100%;background:#353541;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;touch-action:none}
+#sa{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><div id="sa"></div>
 <script>
 /* BLOCK SHOOTER - falling-block puzzle below, zombie lane above. Rows cleared load darts; every third shape carries special ammo.
    No engine; art, fonts and sound load from assets/ (sources in assets/provenance.json). */
@@ -249,8 +250,19 @@ const WHEEL_SPIN = 2.3, WHEEL_SHOW = 1.1;
 // ---------- canvas
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let scale = 1, dpr = 1;
+// The part of the window that is clear of the notch, the rounded corners and the home bar. Zero on most browsers; a
+// wrapper or a home-screen page draws under those, so the game keeps inside them.
+function insets() {
+  try {
+    const o = window.__insets; if (o) return {t: o.t || 0, r: o.r || 0, b: o.b || 0, l: o.l || 0};
+    const s = getComputedStyle(document.getElementById('sa')), n = v => Math.max(0, parseFloat(v) || 0);
+    return {t: n(s.paddingTop), r: n(s.paddingRight), b: n(s.paddingBottom), l: n(s.paddingLeft)};
+  } catch (e) { return {t: 0, r: 0, b: 0, l: 0}; }
+}
+let SAFE = {t: 0, r: 0, b: 0, l: 0}, VW = 1, VH = 1;
 function layout() {
-  H = Math.round(clamp(W * innerHeight / Math.max(1, innerWidth), 640, 900));
+  SAFE = insets(); VW = Math.max(1, innerWidth - SAFE.l - SAFE.r); VH = Math.max(1, innerHeight - SAFE.t - SAFE.b);
+  H = Math.round(clamp(W * VH / VW, 640, 900));
   LT = HUD_H; LB = LT + Math.round(clamp(H * 0.31, 205, 275));
   const avail = H - LB - 30;
   if (!layoutLocked) { CELL = Math.min(CELL_MAX, Math.floor(avail / 13)); ROWS = clamp(Math.floor(avail / CELL), 13, 16); }
@@ -260,9 +272,10 @@ function layout() {
 }
 function resize() {
   layout();
-  scale = Math.min(innerWidth / W, innerHeight / H) || 1;
+  scale = Math.min(VW / W, VH / H) || 1;
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   cv.style.width = Math.round(W * scale) + 'px'; cv.style.height = Math.round(H * scale) + 'px';
+  cv.style.left = Math.round(SAFE.l + VW / 2) + 'px'; cv.style.top = Math.round(SAFE.t + VH / 2) + 'px';
   cv.width = Math.round(W * scale * dpr); cv.height = Math.round(H * scale * dpr);
 }
 addEventListener('resize', resize); resize();
@@ -350,9 +363,28 @@ save.wins = save.wins | 0;
 let menuPanel = null;                       // the card open over the menu: 'daily', 'spin' or 'goals'
 let spin = null;                            // the daily spin under way: {t, a0, a1, idx, done}
 
-// Vibration, where the device has it (Android browsers; iOS browsers have none). The switch is on the pause screen.
-const canBuzz = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
-function buzz(p) { if (save.haptic === false || !canBuzz()) return; try { navigator.vibrate(p); } catch (e) {} }
+// Inside a native wrapper (Capacitor)? Its page is served from "localhost", so the address alone does not say.
+const NATIVE = () => { try { const c = window.Capacitor; return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform()); } catch (e) { return false; } };
+const nativeOS = () => { try { return NATIVE() && typeof window.Capacitor.getPlatform === 'function' ? String(window.Capacitor.getPlatform()) : ''; } catch (e) { return ''; } };
+// The wrapper's Haptics plugin, by either of the two ways a page without a bundler can reach a plugin.
+function nativeHaptic() {
+  try {
+    if (!NATIVE()) return null;
+    const c = window.Capacitor, p = c.Plugins && c.Plugins.Haptics;
+    if (p && typeof p.impact === 'function') return o => p.impact(o);
+    if (typeof c.nativePromise === 'function') return o => c.nativePromise('Haptics', 'impact', o);
+  } catch (e) {}
+  return null;
+}
+// Vibration, where the device has it: Android browsers, and any phone inside the wrapper (iOS browsers have none).
+// The switch is on the pause screen. A wrapper gets one tap whose weight follows the pattern's length.
+const canBuzz = () => !!nativeHaptic() || (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function');
+function buzz(p) {
+  if (save.haptic === false) return;
+  const h = nativeHaptic();
+  if (h) { try { const ms = Array.isArray(p) ? p.reduce((a, b, i) => a + (i % 2 ? 0 : b), 0) : +p || 0; const r = h({style: ms <= 25 ? 'LIGHT' : ms <= 70 ? 'MEDIUM' : 'HEAVY'}); if (r && typeof r.catch === 'function') r.catch(() => {}); } catch (e) {} return; }
+  if (!canBuzz()) return; try { navigator.vibrate(p); } catch (e) {}
+}
 
 // Goals: three small aims for a run, each paid in coins the moment it is met. A goal that is met is swapped for a new one at the
 // start of the next run; one that is not met stays.
@@ -440,7 +472,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 19, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 20, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -452,17 +484,19 @@ const MP = {
     try {
       if (ADS.yt()) return false;
       if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1') return false;
-      if (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname)) return false;
-      if (/HeadlessChrome|Lighthouse|bot\b|crawl|spider|facebookexternalhit|preview/i.test(navigator.userAgent || '')) return false;
+      if (!NATIVE()) {   // an app's page lives on "localhost" too
+        if (/^(localhost|127\.|0\.0\.0\.0|\[::1\])/.test(location.hostname)) return false;
+        if (/HeadlessChrome|Lighthouse|bot\b|crawl|spider|facebookexternalhit|preview/i.test(navigator.userAgent || '')) return false;
+      }
     } catch (e) { return false; }
     return true;
   },
   id() { if (typeof save.aid !== 'string' || save.aid.length < 16) { save.aid = uid(); persist(); } return save.aid; },
-  env() { try { return ADS.bridge() || /^(capacitor|ionic|file):$/.test(location.protocol) ? 'app' : PROD_HOSTS.indexOf(location.hostname) >= 0 ? 'prod' : 'other'; } catch (e) { return 'other'; } },
+  env() { try { return NATIVE() || ADS.bridge() || /^(capacitor|ionic|file):$/.test(location.protocol) ? 'app' : PROD_HOSTS.indexOf(location.hostname) >= 0 ? 'prod' : 'other'; } catch (e) { return 'other'; } },
   base() {
     const st = save.stat, ua = navigator.userAgent || '';
     return {
-      mp_lib: 'bs', build: BUILD, env: this.env(), host: location.hostname || location.protocol, platform: ADS.bridge() ? 'app' : 'web',
+      mp_lib: 'bs', build: BUILD, env: this.env(), host: location.hostname || location.protocol, platform: nativeOS() || (ADS.bridge() ? 'app' : 'web'),
       $os: /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Mac OS X/.test(ua) ? 'Mac OS X' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Other',
       $screen_width: screen.width, $screen_height: screen.height, lang: (navigator.language || '').slice(0, 5),
       in_app: /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger/.test(ua),
@@ -2150,7 +2184,7 @@ requestAnimationFrame(frame);
 window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS, goalsFill, goalsTick, goalCoins, goalDef, awardState, awardsReady, claimAward, awardRect, tabName, STAMP_COINS, dailyDone, startDaily, dayKey,
   SPIN_PRIZES, SPIN_T, spinLeft, spinCan, spinGo, spinTick, spinAngle, R_QUICK, R_PANEL, R_PANELGO, R_PANELX, R_WINGO, R_WINEND, winKeep, R_BOOST, boostShown, askBoost, R_BUZZ, canBuzz, buzz, waveHp, waveBudget, bossX, seeded, makeNext, quickOn,
   setPaused, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
-  get MP() { return MP; }, BUILD, PROD_HOSTS,
+  get MP() { return MP; }, BUILD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
   STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
