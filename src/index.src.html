@@ -102,10 +102,10 @@ const ease = t => 1 - (1 - t) * (1 - t);
 // ---------- content
 const DATA = /*DATA*/{"frames":{},"hero":{"muzzle":[98.8,-98.1],"height":243},"zombieH":219}/*DATA*/;
 const FR = DATA.frames;
-// The shapes, on a board nine wide: n = box size, c = cells at rotation 0, s = block sprite. Thirteen of them, from one block
-// to nine. Only one is a four-block shape (the small square): the tee has a fifth block on one arm, and the bar of four, the hooks
+// The shapes, on a board nine wide: n = box size, c = cells at rotation 0, s = block sprite. Ten of them, from one block
+// to five. Two are four-block shapes (the small square, and the tee, which always carries a special block); the bar of four, the hooks
 // and the zigzags are left out on purpose, so the set never adds up to the seven pieces of the best-known falling-block game. No shape has the colour
-// that its look-alike has in that game. The cup is the awkward one: with it the balance bots last about as long as they did with the first shape set.
+// that its look-alike has in that game.
 const PIECES = [
   {n: 3, c: [[0, 1], [1, 1], [2, 1]], s: 'blk_yellow'},                              // bar of three
   {n: 2, c: [[0, 0], [1, 0]], s: 'blk_orange'},                                      // pair
@@ -116,7 +116,6 @@ const PIECES = [
   {n: 1, c: [[0, 0]], s: 'blk_pink'},                                                // single
   {n: 2, c: [[0, 0], [1, 0], [0, 1], [1, 1]], s: 'blk_red'},                         // square, two by two
   {n: 3, c: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]], s: 'blk_green'},               // big corner
-  {n: 3, c: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], s: 'blk_purple'},              // cup
   {n: 3, c: [[0, 1], [1, 1], [2, 1], [1, 2]], s: 'blk_blue'},                        // tee: every one carries a special block (see makeNext0)
 ];
 const TEE = PIECES.length - 1, TEE_CORE = 1;      // the tee, and which of its blocks carries the special: the one the other three touch
@@ -538,7 +537,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 27, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 28, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -860,12 +859,12 @@ function horde(n, budget, brutes) {
 }
 // How much tougher zombies are in wave n, how many come, and how much tougher its boss is. Up to EASE_FROM the first curve;
 // from there to the last wave a gentler one; after the last wave it steepens again. The numbers were set with the bot (one
-// shape every 2.4 s, 6% stray placements, 2,000 runs a setting): a run with no boosts bought reaches wave 19 of 20 at the
-// median and finishes about 31 times in 100; with every boost bought it reaches wave 20 and finishes 44 times in 100; with
-// Turbo Mode alone 62 in 100, with everything 73 in 100 (measured on the eleven-shape set with the tee, the four zombie
-// classes and the gentler fall speed; the classes' cost, CLASS_X, is what holds these where they were). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
+// shape every 2.4 s, 6% stray placements, 2,000 runs a setting): a run with no boosts bought reaches wave 20 of 20 at the
+// median and finishes about 32 times in 100; with every boost bought it finishes 45 times in 100; with
+// Turbo Mode alone 61 in 100, with everything 71 in 100 (measured on the ten-shape set, after the cup left, with the tee, the four zombie
+// classes, the gentler fall speed and Ninja Strike on the wheel; the eleven-shape set on the curve before this one gave 33, 44, 63 and 72). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
 // times a boss's strength at waves 5, 10, 15 and 20.
-let EASE_FROM = 4, LATE_HP = 1.02, LATE_N = 0.65, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
+let EASE_FROM = 4, LATE_HP = 1.03, LATE_N = 0.85, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
 const waveHp0 = n => (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1);
 const waveHp = n => n <= EASE_FROM ? waveHp0(n) : waveHp0(EASE_FROM) * Math.pow(LATE_HP, Math.min(n, END_WAVE) - EASE_FROM) * Math.pow(1.08, Math.max(0, n - END_WAVE));
 const waveBudget = n => 3.5 + 1.7 * Math.min(n, EASE_FROM) + LATE_N * Math.max(0, Math.min(n, END_WAVE) - EASE_FROM) + 1.7 * Math.max(0, n - END_WAVE);
