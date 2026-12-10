@@ -1,5 +1,5 @@
 {
-  "appId": "com.ericmakes.blockshooter",
+  "appId": "au.com.ericbarker.blockshooter",
   "appName": "Block Shooter",
   "webDir": "../site",
   "ios": {

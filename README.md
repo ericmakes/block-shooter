@@ -90,7 +90,7 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 
 ## iOS app (wrapper)
 
-- `app/` is a Capacitor 9 project that wraps `site/` as an iPhone app. Bundle id `com.ericmakes.blockshooter`, portrait only, iPhone only, status bar hidden, iOS 16 or later. The iOS project uses Swift Package Manager and needs Xcode 16 or later.
+- `app/` is a Capacitor 9 project that wraps `site/` as an iPhone app. Bundle id `au.com.ericbarker.blockshooter`, portrait only, iPhone only, status bar hidden, iOS 16 or later. The iOS project uses Swift Package Manager and needs Xcode 16 or later.
 - The game itself carries what the wrapper needs: it keeps clear of the notch and the home bar (`viewport-fit=cover` and the safe-area insets), sends vibration through the wrapper's Haptics plugin (iOS browsers have none), and its analytics runs inside an app although the app's page is served from "localhost".
 - After a change to `site/`: `cd app && npm install && npx cap sync ios` (the Capacitor CLI needs Node 24 or later), then build in Xcode from `app/ios/App/App.xcodeproj`. `ios/App/App/public` is a copy of `site/` made by that command and is not kept in git.
 - No ads and no purchases in the app yet: the game looks for `window.BSAds` and none is supplied, so every ad offer stays hidden.
