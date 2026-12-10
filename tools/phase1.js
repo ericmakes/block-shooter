@@ -139,6 +139,10 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
   check('help: off on an empty board for a player with no best wave', a.empty === 0 && a.lowStack === 0, { empty: a.empty, low: a.lowStack });
   check('help: on when the run is three or more waves under best', a.under === 1 && a.back === 0, { under: a.under, back: a.back });
   check('help: only the bar of five can finish that row, and it is the shape picked every time', a.rows[5] === 1 && a.rows.filter(x => x > 0).length === 1 && a.kind === 30 && a.rows.length === 11, { rows: a.rows, kind: a.kind });
+  { const q = await page.evaluate(() => { const bs = window.__bs; bs.startRun(); const run = bs.run, o = { tees: 0, bare: 0, off: 0, kinds: {}, others: 0, othersPlain: 0, cells: bs.PIECES[bs.TEE].c.length, core: bs.PIECES[bs.TEE].c[bs.TEE_CORE].join(',') };
+      for (let i = 0; i < 1500; i++) { const nx = bs.makeNext(); run.spawned++; if (nx.t === bs.TEE) { o.tees++; if (!nx.sp) o.bare++; else { if (nx.sp.i !== bs.TEE_CORE) o.off++; o.kinds[nx.sp.k] = (o.kinds[nx.sp.k] || 0) + 1; } } else { o.others++; if (!nx.sp) o.othersPlain++; } }
+      const c = bs.PIECES[bs.TEE].c, m = c[bs.TEE_CORE]; o.touch = c.filter(x => Math.abs(x[0] - m[0]) + Math.abs(x[1] - m[1]) === 1).length; return o; });
+    check('the tee: four blocks, and every one dealt carries a special block on the block the other three touch; other shapes still come plain most of the time', q.cells === 4 && q.touch === 3 && q.tees > 60 && q.bare === 0 && q.off === 0 && Object.keys(q.kinds).every(k => ['1', '2', '3', '9'].indexOf(k) >= 0) && q.othersPlain > q.others * 0.4, q); }
   check('help: the bag is left as it was, and an empty board gets no extra shape', a.bagKept === true && a.none === -1, { none: a.none });
   check('help: on at 70% stack height, off just under it', a.high === 2 && a.justUnder === 0, { high: a.high, stack: a.stack, need: a.need, justUnder: a.justUnder });
   check('help: tall stack with no row to finish, a small shape is added', a.small === 40, a.small);
