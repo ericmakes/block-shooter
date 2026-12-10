@@ -368,7 +368,8 @@ const END_WAVE = 20, WIN_COINS = 100;       // the last wave of the game proper;
 const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
 const obj = (v, d) => Object.assign(d, v && typeof v === 'object' ? v : {});
 save.life = obj(save.life, {kills: 0, rows: 0, perfect: 0, stamps: 0});      // lifetime counts, for the awards
-save.daily = obj(save.daily, {day: '', stamps: 0});                          // the day last stamped, and stamps so far
+save.daily = obj(save.daily, {day: '', stamps: 0, kept: ''});                // the day last stamped, stamps so far, the day a card at risk was last kept
+save.free = obj(save.free, {day: '', n: 0});                                 // free-coin ads taken on that day
 save.spin = obj(save.spin, {day: '', n: 0});                                 // daily spins used on that day
 if (!save.awards || typeof save.awards !== 'object') save.awards = {};
 if (!Array.isArray(save.goals)) save.goals = [];
@@ -450,10 +451,37 @@ function claimAward(i) {
 }
 
 // Daily run: one a day, the same shapes and waves for everyone on that date, always from the Backyard, with no help and no
-// start boost. Finishing it, however far it got, stamps a card of seven; each stamp pays coins and a missed day costs nothing.
+// start boost. Finishing it, however far it got, stamps a card of seven; each stamp pays coins. Where an ad can
+// be shown, a part-filled card starts again after a missed day unless the player keeps it with a rewarded ad; the daily
+// panel states the rule before it can bite. Nobody can lose a card they have no way to keep: with no ads to show, or with
+// ads bought off, a missed day costs nothing.
 const STAMP_COINS = [20, 25, 30, 35, 40, 50, 100];
 const dailyDone = () => save.daily.day === dayKey();
-function startDaily() { if (dailyDone()) { play('deny', 0.5); return; } menuPanel = null; startRun('daily'); }
+const dayNum = k => { const a = String(k).split('-').map(Number); return a.length === 3 && a.every(isFinite) ? Math.round(Date.UTC(a[0], a[1] - 1, a[2]) / 864e5) : NaN; };
+const cardRule = () => !adFree() && ADS.provider() !== 'none';
+const cardAtRisk = () => cardRule() && !dailyDone() && save.daily.stamps % 7 !== 0 && dayNum(dayKey()) - dayNum(save.daily.day) > 1 && save.daily.kept !== dayKey();
+function askKeep() {
+  if (!cardAtRisk()) return;
+  ADS.rewarded('keep-card').then(ok => { if (ok && cardAtRisk()) { save.daily.kept = dayKey(); persist(); sfx.pick(); play('star', 0.6); buzz(20); } });
+}
+function startDaily() {
+  if (dailyDone()) { play('deny', 0.5); return; }
+  if (cardAtRisk()) { save.daily.stamps -= save.daily.stamps % 7; persist(); }      // not kept: the card starts again with this run
+  menuPanel = null; startRun('daily');
+}
+
+// Free coins: a rewarded ad in the shop header, three a day, each worth more than the one before.
+const FREE_COINS = [50, 75, 125];
+const freeLeft = () => save.free.day !== dayKey() ? FREE_COINS.length : Math.max(0, FREE_COINS.length - save.free.n);
+const freeNext = () => freeLeft() ? FREE_COINS[FREE_COINS.length - freeLeft()] : 0;
+function askFree() {
+  if (!freeLeft() || !ADS.canReward()) { play('deny', 0.4); return; }
+  ADS.rewarded('free-coins').then(ok => {
+    if (!ok || !freeLeft()) return;
+    if (save.free.day !== dayKey()) { save.free.day = dayKey(); save.free.n = 0; }
+    const c = FREE_COINS[save.free.n]; save.free.n++; save.bank += c; bump.coin = 1; persist(); sfx.coin(); play('star', 0.6); buzz(20);
+  });
+}
 
 // Daily spin: eight equal wedges, each as likely as the next. One spin a day is free and a second is a rewarded ad.
 const SPIN_PRIZES = [10, 30, 10, 20, 10, 50, 20, 100], SPIN_T = 3.2;
@@ -485,7 +513,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 22, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 23, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -1858,10 +1886,11 @@ function drawResult() {
   rows.forEach((r, i) => { const y = top + 62 + 24 + i * 30; spr(r[0], 66, y, 20); txt(r[1], 86, y + 1, 15, '#5b5b6e', 'left'); dtxt(r[2], W - 62, y + 1, 18, OUT, 'right'); });
   if (run.newBest) otxt('NEW BEST!', W / 2, top + 62 + 30 * rows.length + 42, 22, '#ffcf40', OUT, 5);
   if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('MENU', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT);
-    if (doubleShown()) { const d = R_DOUBLE(); button(d, '', '#ffcf40', 18); spr('ic_coin', d[0] + 22, d[1] + 20, 21); dtxt('2x COINS', d[0] + 76, d[1] + 20.5, 16, OUT); adTag(d[0] + d[2] - 28, d[1] + 20); }
+    if (doubleShown()) { const d = R_DOUBLE(); button(d, '', '#ffcf40', 18); spr('ic_coin', d[0] + 22, d[1] + 20, 21); dtxt('+' + run.coins, d[0] + 74, d[1] + 20.5, 18, OUT); adTag(d[0] + d[2] - 28, d[1] + 20); }
     else if (run.doubled) { const d = R_DOUBLE(); ctx.fillStyle = 'rgba(255,255,255,.16)'; rr(d[0], d[1], d[2], d[3] - 3, 15); ctx.fill(); spr('ic_coin', d[0] + 30, d[1] + 20, 19); dtxt('DOUBLED', d[0] + 92, d[1] + 20.5, 16, '#ffffff'); }
   }
 }
+const R_FREE = () => [W - 20 - 112 - 8 - 118, LB + 22, 118, 28];      // beside the coin count, on every shop tab
 const shopTabs = () => premiumOffer() || save.premium ? ['BOOSTS', 'SKINS', 'MOVES', 'PREMIUM', 'AWARDS'] : ['BOOSTS', 'SKINS', 'MOVES', 'AWARDS'];
 const tabName = () => shopTabs()[shopTab] || 'BOOSTS';
 // the twelve awards, two to a row
@@ -1907,6 +1936,9 @@ function drawShop() {
   drawCabinet();
   dtxt('SHOP', 20, LB + 36, 28, '#ffffff', 'left');
   pill(W - 20 - 112, LB + 22, 112, 28, bump.coin > 0.3 ? '#e3ffd6' : CREAM); spr('ic_coin', W - 20 - 96, LB + 36, 21); dtxt(String(save.bank), W - 32, LB + 36.5, 15, OUT, 'right');
+  if (ADS.canReward()) { const f = R_FREE(), my = f[1] + f[3] / 2;
+    if (freeLeft()) { pill(f[0], f[1], f[2], f[3], '#ffcf40'); spr('ic_coin', f[0] + 17, my, 19); dtxt('+' + freeNext(), f[0] + 48, my + 1, 15, OUT); adTag(f[0] + f[2] - 27, my); }
+    else { pill(f[0], f[1], f[2], f[3], '#d9dcef'); dtxt('TOMORROW', f[0] + f[2] / 2, my + 1, 12, '#8a8aa0'); } }
   const tabs = shopTabs(); if (shopTab >= tabs.length) shopTab = 0;
   tabs.forEach((t, i) => { const r = tabRect(i); pill(r[0], r[1], r[2], r[3], i === shopTab ? '#ffcf40' : CREAM); dtxt(t, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, tabs.length > 4 ? 11.5 : tabs.length > 3 ? 12 : 13.5, OUT); if (t === 'AWARDS' && awardsReady()) dot(r[0] + r[2] - 5, r[1] + 3); });
   if (tabName() === 'PREMIUM') drawPremium();
@@ -1970,7 +2002,7 @@ function drawStats() {
   const took = id => { const a = s.ads[id] || [0, 0]; return a[1] + ' of ' + a[0]; };
   const rows = [['Days played', String(s.days)], ['Runs', String(s.runs)], ['Play time', Math.round(s.secs / 60) + ' min'], ['Best wave', String(save.best)], ['Best streak', s.streak ? 'x' + s.streak : '-'],
     ['First row cleared after', s.first < 0 ? '-' : s.first + ' s'], ['Ads at least', AD_GAP[adTier()] + ' s apart'], ['Ads between runs and worlds', String((s.ads.interstitial || [0, 0])[1])],
-    ['Revive taken', took('revive')], ['New cards taken', took('new-cards')], ['Gold spin taken', took('golden-spin')], ['Double coins taken', took('double-coins')], ['Start boost taken', took('start-boost')]];
+    ['Revive taken', took('revive')], ['New cards taken', took('new-cards')], ['Gold spin taken', took('golden-spin')], ['Double coins taken', took('double-coins')], ['Start boost taken', took('start-boost')], ['Free coins taken', took('free-coins')], ['Stamp card kept', took('keep-card')]];
   const hh = 52 + lh * rows.length + 50;
   panel(x, y, w, hh, 16, '#ffffff'); dtxt('STATS', W / 2, y + 26, 22, OUT);
   rows.forEach((r, i) => { const yy = y + 56 + i * lh; txt(r[0], x + 18, yy, 13.5, '#5b5b6e', 'left'); dtxt(r[1], x + w - 18, yy, 14.5, OUT, 'right'); });
@@ -1983,10 +2015,11 @@ const quickOn = () => !isNew();
 const R_QUICK = i => [20 + i * 122, LB + 158, 116, 62];
 const R_PANEL = () => [24, LB + 30, W - 48, Math.min(330, H - LB - 60)];
 const R_PANELGO = () => { const r = R_PANEL(); return [W / 2 - 100, r[1] + r[3] - 62, 200, 50]; };
+const R_KEEP = () => { const r = R_PANEL(); return [W / 2 - 92, r[1] + 208, 184, 32]; };
 const R_PANELX = () => { const r = R_PANEL(); return [r[0] + r[2] - 46, r[1] + 4, 42, 42]; };
 function drawQuick() {
   const items = [
-    ['DAILY RUN', dailyDone() ? 'done today' : 'stamp ' + (save.daily.stamps % 7 + 1) + ' of 7', !dailyDone()],
+    ['DAILY RUN', dailyDone() ? 'done today' : cardAtRisk() ? 'card at risk' : 'stamp ' + (save.daily.stamps % 7 + 1) + ' of 7', !dailyDone()],
     ['DAILY SPIN', spinLeft() === 2 ? 'free spin' : spinCan() ? 'one more' : 'back tomorrow', spinCan()],
     ['GOALS', save.goals.filter(g => g.done).length + ' of ' + save.goals.length + ' met', false],
   ];
@@ -2006,15 +2039,20 @@ function drawPanel() {
   if (menuPanel === 'daily') {
     dtxt('DAILY RUN', cx, r[1] + 32, 24, OUT);
     txt('One run a day. Everyone gets the same', cx, r[1] + 62, 13.5, '#5b5b6e'); txt('shapes and the same waves.', cx, r[1] + 80, 13.5, '#5b5b6e');
-    const done = dailyDone(), have = done && save.daily.stamps % 7 === 0 ? 7 : save.daily.stamps % 7, step = (r[2] - 64) / 6;
+    const done = dailyDone(), risk = cardAtRisk(), have = done && save.daily.stamps % 7 === 0 ? 7 : save.daily.stamps % 7, step = (r[2] - 64) / 6;
     for (let i = 0; i < 7; i++) {
       const sx = r[0] + 32 + i * step, sy = r[1] + 128, on = i < have, next = !done && i === have;
-      ctx.fillStyle = on ? '#ffcf40' : '#eef0ff'; ctx.beginPath(); ctx.arc(sx, sy, 16, 0, PI * 2); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = next ? 3.5 : 2; ctx.stroke();
-      if (on) spr('ic_star', sx, sy, 20); else dtxt(String(i + 1), sx, sy + 1, 14, '#8a8aa0');
+      ctx.fillStyle = on ? (risk ? '#fff3cf' : '#ffcf40') : '#eef0ff'; ctx.beginPath(); ctx.arc(sx, sy, 16, 0, PI * 2); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = next && !risk ? 3.5 : 2; ctx.stroke();
+      if (on) { ctx.globalAlpha = risk ? 0.4 : 1; spr('ic_star', sx, sy, 20); ctx.globalAlpha = 1; } else dtxt(String(i + 1), sx, sy + 1, 14, '#8a8aa0');
       txt('+' + STAMP_COINS[i], sx, sy + 30, 11.5, on ? '#8a8aa0' : '#5b5b6e');
     }
-    txt(done ? 'Stamped today. The next run is tomorrow.' : 'Finish the run, however far it gets, for the stamp.', cx, r[1] + 190, 13, '#5b5b6e');
-    txt('A missed day costs nothing.', cx, r[1] + 208, 13, '#5b5b6e');
+    if (risk) {      // a day was missed: say what PLAY will do, and offer the ad that keeps the card
+      txt('You missed a day. Play now and the card starts', cx, r[1] + 180, 13, '#5b5b6e'); txt('again at stamp 1, or keep it:', cx, r[1] + 197, 13, '#5b5b6e');
+      const k = R_KEEP(), my = k[1] + k[3] / 2; pill(k[0], k[1], k[2], k[3], '#ffcf40'); dtxt('KEEP MY CARD', k[0] + 76, my + 1, 14.5, OUT); adTag(k[0] + k[2] - 30, my);
+    } else {
+      txt(done ? 'Stamped today. The next run is tomorrow.' : 'Finish the run, however far it gets, for the stamp.', cx, r[1] + 190, 13, '#5b5b6e');
+      txt(cardRule() ? 'Miss a day and the card starts again.' : 'A missed day costs nothing.', cx, r[1] + 208, 13, '#5b5b6e');
+    }
     go(done ? 'DONE TODAY' : 'PLAY', '#ff8a3c', !done);
   } else if (menuPanel === 'spin') {
     dtxt('DAILY SPIN', cx, r[1] + 32, 24, OUT);
@@ -2084,6 +2122,7 @@ function onDown(p, id) {
   if (!ready) return;
   if (scr === 'shop') {
     if (hit(p, R_SHOPBACK())) { sfx.ui(); scr = 'menu'; return; }
+    if (ADS.canReward() && hit(p, R_FREE())) { askFree(); return; }
     for (let i = 0; i < shopTabs().length; i++) if (hit(p, tabRect(i))) { if (shopTab !== i) { shopTab = i; sfx.ui(); } return; }
     if (tabName() === 'PREMIUM') { if (hit(p, R_PREMIUM())) tapPremium(); return; }
     if (tabName() === 'AWARDS') { for (let i = 0; i < AWARDS.length; i++) if (hit(p, awardRect(i))) { claimAward(i); return; } return; }
@@ -2095,13 +2134,14 @@ function onDown(p, id) {
     if (statsOpen) { statsOpen = false; sfx.ui(); return; }
     if (menuPanel) {
       if (!hit(p, R_PANEL()) || hit(p, R_PANELX())) { menuPanel = null; sfx.ui(); }
+      else if (menuPanel === 'daily' && cardAtRisk() && hit(p, R_KEEP())) askKeep();
       else if (hit(p, R_PANELGO())) { if (menuPanel === 'daily') startDaily(); else if (menuPanel === 'spin') spinGo(); else { menuPanel = null; sfx.ui(); } }
       return;
     }
-    if (quickOn()) for (let i = 0; i < 3; i++) if (hit(p, R_QUICK(i))) { menuPanel = ['daily', 'spin', 'goals'][i]; sfx.ui(); return; }
+    if (quickOn()) for (let i = 0; i < 3; i++) if (hit(p, R_QUICK(i))) { menuPanel = ['daily', 'spin', 'goals'][i]; sfx.ui(); if (menuPanel === 'daily' && cardAtRisk()) statAd('keep-card', 0); return; }
     if (hit(p, R_BEST())) { const t = now(); statTaps = statTaps.filter(x => t - x < 3); statTaps.push(t); if (statTaps.length >= 5) { statTaps = []; statsOpen = true; sfx.ui(); } return; }
     if (hit(p, R_NOADS)) { tapNoAds(); return; }
-    if (hit(p, R_SHOP())) { sfx.ui(); scr = 'shop'; return; }
+    if (hit(p, R_SHOP())) { sfx.ui(); scr = 'shop'; if (freeLeft() && ADS.canReward()) statAd('free-coins', 0); return; }
     if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
     return;
   }
@@ -2209,7 +2249,7 @@ window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS,
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
   set manual(v) { manual = v; }, step(dt) { if (!ADS.busy) update(dt); }, draw,
-  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU, worldOf, worldOpens, WAVES_PER_WORLD, GOLD_EVERY, startWave,
+  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU, worldOf, worldOpens, WAVES_PER_WORLD, GOLD_EVERY, startWave, dayNum, cardRule, cardAtRisk, askKeep, R_KEEP, FREE_COINS, freeLeft, freeNext, askFree, R_FREE,
   COLS, PIECES, UPG, input, startRun, pickCard, tryMove, tryRotate, softStep, hardDrop, fits, cellsOf, cardRect, onDown, onMove, onUp, hurtHero, spawnZombie, R_PLAY, R_AGAIN,
 };
 })();
