@@ -192,3 +192,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 18. Wave curve eased: the gentler climb starts at wave 5, with 1% health and 0.5 of a walker a wave; in bot runs a run with nothing bought finishes about 30 times in 100 (8 before).
 19. Analytics adapter for Mixpanel, off until a project token is set; link-preview picture, icons and a privacy page.
 20. Ready for a native wrapper (safe area, wrapper vibration, analytics inside an app) and a Capacitor iOS project in `app/`.
+21. The notch and home-bar sizes are read again while the game runs, because a wrapper's web view reports them after the page has loaded; the bands outside the game take the cabinet colour.

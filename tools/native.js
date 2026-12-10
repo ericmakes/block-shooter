@@ -62,6 +62,27 @@ const SAVE = '{"tut":1,"goals":[{"id":"k","n":99999},{"id":"rows","n":99999},{"i
   check('sideways with insets left and right: the game keeps clear of both', a.l >= 59 - 0.5 && a.r <= 852 - 59 + 0.5 && a.b <= 393 - 21 + 0.5, { l: a.l, r: a.r, b: a.b });
   await x.c.close();
 
+  // The real route, with no stand-in values: the browser itself reports the insets through env(), and it does so after
+  // the page has loaded and without a resize event, as a wrapper's web view does.
+  x = await open(); a = await box(x.page);
+  const before = { t: a.safe.t, b: a.safe.b, top: a.t };
+  await x.page.evaluate(() => { window.__resizes = 0; addEventListener('resize', () => window.__resizes++); });
+  const cdp = await x.c.newCDPSession(x.page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34 } });
+  await x.page.waitForTimeout(900);
+  a = await box(x.page);
+  const late = await x.page.evaluate(() => ({ resizes: window.__resizes, band: document.body.style.background, pad: getComputedStyle(document.getElementById('sa')).paddingTop }));
+  check('insets that arrive late through env(), with no resize event: the game moves between them by itself', before.t === 0 && before.top <= 0.5 && late.resizes === 0 && late.pad === '59px' && a.safe.t === 59 && a.safe.b === 34 && a.t >= 59 - 0.5 && a.b <= 852 - 34 + 0.5 && a.H === wantH, { before, safe: a.safe, t: a.t, b: a.b, H: a.H, resizes: late.resizes, pad: late.pad });
+  check('the bands over the notch and the home bar take the cabinet colour', /rgb\(91, 96, 146\)|#5b6092/i.test(late.band), late.band);
+  await x.page.evaluate(() => { window.__bs.startRun(); for (let i = 0; i < 20; i++) window.__bs.step(1 / 60); window.__bs.draw(); });
+  await x.page.screenshot({ path: path.join(out, 'native_env.png') });
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  await x.page.waitForTimeout(900);
+  a = await box(x.page);
+  const back = await x.page.evaluate(() => document.body.style.background);
+  check('insets taken away again: the game fills the window again and the page goes back to the dark surround', a.safe.t === 0 && a.safe.b === 0 && a.t <= 0.5 && /rgb\(53, 53, 65\)|#353541/i.test(back), { safe: a.safe, t: a.t, back });
+  await x.c.close();
+
   // ================= 2. vibration through the wrapper
   x = await open({ cap: { os: 'ios' } });
   a = await x.page.evaluate(() => { const bs = window.__bs; bs.save.haptic = true; const can = bs.canBuzz(); bs.buzz(20); bs.buzz(40); bs.buzz([20, 30, 20, 30, 40]); bs.save.haptic = false; bs.buzz(20); bs.save.haptic = true; return { can, native: bs.NATIVE(), hap: window.__hap }; });
