@@ -28,9 +28,9 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
     await step(t); await page.screenshot({ path: path.join(out, `s_${k}.png`), clip });
   }
   // a real run through three world changes with the bot, to catch errors
-  const r = await page.evaluate(() => { const bs = window.__bs; let maxOn = 0, gaps = [], picks = {}, waves = [], spinsAll = 0, worlds = [], t = 0;
+  const r = await page.evaluate(() => { const bs = window.__bs; let maxOn = 0, gaps = [], picks = {}, waves = [], spinsAll = 0, worlds = [], t = 0, wrong = 0, changes = [];
     for (let n = 0; n < 6; n++) { bs.startRun(); t = 0; let next = 1, usedAt = null, was = false; worlds = [];
-    while (t < 900 && bs.scr === 'play' && bs.run.wave < 16) { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { if (bs.run.phT > 0.4) bs.pickCard(0); continue; } if (worlds[worlds.length - 1] !== bs.wi) worlds.push(bs.wi);
+    while (t < 900 && bs.scr === 'play' && bs.run.wave < 16) { bs.step(1 / 60); t += 1 / 60; if (bs.ph === 'draft') { if (bs.run.phT > 0.4) bs.pickCard(0); continue; } if (bs.wi !== bs.worldOf(bs.run.wave)) wrong++; if (worlds[worlds.length - 1] !== bs.wi) { worlds.push(bs.wi); if (bs.wi) changes.push(bs.run.wave + '>' + bs.wi); }
       { const r = bs.run; let on = 0; if (r.piece && r.piece.sp && r.piece.sp.k === 9) on++; for (const q of r.queue) if (q.sp && q.sp.k === 9) on++; for (const row of r.grid) for (const c of row) if (c && c.sp === 9) on++; maxOn = Math.max(maxOn, on);
         if (r.wheel && !was) { usedAt = r.spawned; const k = r.wheel.set[r.wheel.idx]; picks[k] = (picks[k] || 0) + 1; } was = !!r.wheel; if (usedAt != null && on > 0 && !r.wheel) { gaps.push(r.spawned - usedAt); usedAt = null; } }
       const p = bs.run.piece; if (p && t >= next && !bs.run.clearing && bs.run.ammo === 0 && !bs.run.wheel) { next = t + 0.9;
@@ -39,8 +39,37 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
     waves.push(bs.run.wave); spinsAll += bs.run.spins; }
     const tally = {}; let spread = 0, misland = 0; bs.startRun(); for (let i = 0; i < 20000; i++) { bs.run.wheelQ = 1; bs.startWheel(); const w = bs.run.wheel, rk = bs.SUPER[w.set[w.idx]].rank; for (const q of w.arcs) spread = Math.max(spread, Math.abs((q[1] - q[0]) - 2 * Math.PI / w.set.length)); { let a = (-Math.PI / 2 - w.a1) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; if (!(a > w.arcs[w.idx][0] && a < w.arcs[w.idx][1])) misland++; } tally[rk] = (tally[rk] || 0) + 1; bs.run.wheel = null; }
     for (const k in tally) tally[k] = Math.round(tally[k] / 200) + '%';
-    bs.draw(); return { wedgeSizeSpread: spread, pointerOutsideWinningWedge: misland, rankShare: tally, waves, spinsAll, maxWheelBlocksOnScreen: maxOn, minGapShapes: gaps.length ? Math.min.apply(null, gaps) : null, gaps: gaps.length, picks, wave: bs.run.wave, t: Math.round(t), worlds, spins: bs.run.spins, hp: Math.round(bs.run.hp), scr: bs.scr, unl: bs.save.unl }; });
+    bs.draw(); return { wedgeSizeSpread: spread, pointerOutsideWinningWedge: misland, rankShare: tally, waves, spinsAll, maxWheelBlocksOnScreen: maxOn, minGapShapes: gaps.length ? Math.min.apply(null, gaps) : null, gaps: gaps.length, picks, wave: bs.run.wave, t: Math.round(t), worlds, wrong, changes: Array.from(new Set(changes)).sort(), spins: bs.run.spins, hp: Math.round(bs.run.hp), scr: bs.scr, unl: bs.save.unl }; });
   console.log('bot', JSON.stringify(r)); await page.screenshot({ path: path.join(out, 'z_after_bot.png') });
+  // ---- the worlds come in order
+  const fails = [];
+  const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name + (info !== undefined ? '  ' + JSON.stringify(info) : '')); if (!ok) fails.push(name); };
+  check('bot runs: the world on screen is always the one its wave belongs to, and it only ever changes at waves 6, 11 and 16', r.wrong === 0 && r.changes.every(c => ['6>1', '11>2', '16>3'].indexOf(c) >= 0) && r.changes.length > 0, { wrong: r.wrong, changes: r.changes });
+  let q = await page.evaluate(() => { const bs = window.__bs, m = []; for (let n = 1; n <= 30; n++) m.push(bs.worldOf(n)); return { m: m.join(''), opens: [0, 1, 2, 3].map(bs.worldOpens), per: bs.WAVES_PER_WORLD, gold: bs.GOLD_EVERY, end: bs.END_WAVE, all: bs.AWARDS.find(a => a.id === 'all').coins }; });
+  check('waves 1-5 Backyard, 6-10 Ice, 11-15 Lava, 16-20 Space, and play after wave 20 stays in Space', q.m === '000001111122222333333333333333' && q.per === 5 && q.end === 20, q.m);
+  check('locked worlds are labelled with waves 6, 11 and 16', JSON.stringify(q.opens) === '[1,6,11,16]', q.opens);
+  check('the gold spin keeps its pace of once every three waves; seeing all four worlds pays 80 coins', q.gold === 3 && q.all === 80, { gold: q.gold, all: q.all });
+  // an older save that started runs in Lava
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await c2.addInitScript(() => { try { localStorage.setItem('blockshooter.v1', '{"tut":1,"start":2,"unl":[1,1,1,0],"best":9,"goals":[{"id":"k","n":99999},{"id":"rows","n":99999},{"id":"wave","n":99999}]}'); } catch (e) {} });
+  const p2 = await c2.newPage(); p2.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p2.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
+  await p2.goto(`http://127.0.0.1:${srv.address().port}/`); await p2.waitForFunction('window.__bs && window.__bs.ready'); await p2.waitForTimeout(300);
+  q = await p2.evaluate(() => { const bs = window.__bs; bs.manual = true; bs.draw(); return { start: bs.save.start, wi: bs.wi, unl: bs.save.unl, scr: bs.scr }; });
+  check('an older save that started in Lava: the menu and the next run start in Backyard, the worlds reached stay marked', q.start === 0 && q.wi === 0 && JSON.stringify(q.unl) === '[1,1,1,0]' && q.scr === 'menu', q);
+  await p2.screenshot({ path: path.join(out, 'y_menu_map.png') });
+  // a tap on a world that has been reached no longer picks it
+  const spots = await p2.evaluate(() => { const bs = window.__bs, cv = document.getElementById('c').getBoundingClientRect(), L = bs.L, f = cv.width / 400; const r = bs.worldRect(1); return [[cv.left + (r[0] + r[2] / 2) * f, cv.top + (r[1] + r[3] / 2) * f], [cv.left + (r[0] + r[2] / 2) * f, cv.top + (r[1] + r[3] + 60) * f]]; });
+  for (const sp of spots) { await p2.mouse.click(sp[0], sp[1]); await p2.waitForTimeout(80); }
+  q = await p2.evaluate(() => { const bs = window.__bs; bs.draw(); return { start: bs.save.start, wi: bs.wi, scr: bs.scr }; });
+  check('tapping the Ice chip or its picture on the menu changes nothing', q.start === 0 && q.wi === 0 && q.scr === 'menu', q);
+  // a run walked through its world changes: wave 5 > 6, 10 > 11, 15 > 16, 20 > 21, 25 > 26
+  q = await p2.evaluate(() => { const bs = window.__bs, o = []; bs.save.unl = [1, 0, 0, 0]; bs.startRun(); o.push([bs.run.wave, bs.wi, bs.save.unl.join('')]);
+    for (const w of [5, 10, 15, 20, 25]) { bs.run.wave = w; bs.startWave(); o.push([bs.run.wave, bs.wi, bs.save.unl.join(''), bs.run.banner && bs.run.banner.s]); if (bs.ADS.busy) { bs.ADS.busy = false; bs.ADS.card = null; } }
+    bs.setWorld(1); bs.run.wave = 7; bs.startWave(); o.push([bs.run.wave, bs.wi, bs.run.banner && bs.run.banner.s]); bs.setWorld(3); bs.run.wave = 19; bs.startWave(); o.push([bs.run.wave, bs.wi, bs.run.banner && bs.run.banner.s]); return o; });
+  check('a run: starts in Backyard; wave 6 opens Ice, 11 Lava, 16 Space, each with its banner and its lock taken off; 21 and 26 stay in Space; a wave inside a world shows the plain wave banner, and wave 20 in Space is the final wave',
+    JSON.stringify(q) === JSON.stringify([[1, 0, '1000'], [6, 1, '1100', 'ICE WORLD!'], [11, 2, '1110', 'LAVA WORLD!'], [16, 3, '1111', 'SPACE WORLD!'], [21, 3, '1111', 'WAVE 21'], [26, 3, '1111', 'WAVE 26'], [8, 1, 'WAVE 8'], [20, 3, 'FINAL WAVE!']]), q);
+  await c2.close();
+  if (fails.length) { console.log('FAILED: ' + fails.join(' | ')); process.exitCode = 1; } else console.log('ALL CHECKS PASSED');
   console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');
   await browser.close(); srv.close();
 })().catch(e => { console.error(e); process.exit(1); });

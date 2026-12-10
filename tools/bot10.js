@@ -20,7 +20,7 @@ const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
     for (const p of pages) jobs.push(one(p));
     const rs = [].concat(...await Promise.all(jobs)), w = rs.map(r => r.wave);
     console.log(`${c.name.padEnd(26)} n=${rs.length} wave median ${med(w)} mean ${mean(w).toFixed(2)} | died ${Math.round(100 * rs.filter(r => r.over).length / rs.length)}% | t ${Math.round(mean(rs.map(r => r.t)))}s kills ${Math.round(mean(rs.map(r => r.kills)))} lines ${Math.round(mean(rs.map(r => r.lines)))} jams ${mean(rs.map(r => r.jams)).toFixed(2)} best streak ${mean(rs.map(r => r.streak)).toFixed(1)} | finished ${(100 * rs.filter(r => r.won).length / rs.length).toFixed(1)}% | coins ${Math.round(mean(rs.map(r => r.coins)))} + goals ${Math.round(mean(rs.map(r => r.goal)))}`);
-    if (c.dist) { const q = p => w.slice().sort((x, y) => x - y)[Math.min(w.length - 1, Math.floor(p * w.length))]; console.log('   wave reached, percentiles 10/25/50/75/90: ' + [0.1, 0.25, 0.5, 0.75, 0.9].map(q).join(' / ') + ' | share of runs clearing wave ' + [5, 8, 10, 12, 15, 16, 20, 24].map(n => n + ': ' + Math.round(100 * w.filter(x => x > n).length / w.length) + '%').join(', ')); }
+    if (c.dist) { const q = p => w.slice().sort((x, y) => x - y)[Math.min(w.length - 1, Math.floor(p * w.length))]; console.log('   wave reached, percentiles 10/25/50/75/90: ' + [0.1, 0.25, 0.5, 0.75, 0.9].map(q).join(' / ') + ' | share of runs clearing wave ' + [3, 5, 8, 10, 12, 15, 16, 20, 24].map(n => n + ': ' + Math.round(100 * w.filter(x => x > n).length / w.length) + '%').join(', ')); }
   }
   await browser.close(); srv.close();
 })();

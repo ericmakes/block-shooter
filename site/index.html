@@ -216,14 +216,17 @@ function tapMove(i) {
 }
 let showMove = null, shopTab = 0;      // showMove: the move just bought or switched on, which he does in the lane above the shop
 
-// Worlds: each has its own lane art, cabinet colours and super-spin wheel. The world changes every three waves.
+// Worlds: each has its own lane art, cabinet colours and super-spin wheel. A run goes through them in order, five waves
+// each, so every world ends on its boss wave; play after the last wave of the game stays in the last world.
 const WORLDS = [
   {id: 'yard', name: 'BACKYARD', bg: 'bg_lane', sky: '#cfeffc', cab: '#5b6092', hi: '#7277ad', lo: '#484c78', chip: '#7be08a', supers: ['bees', 'boulder', 'tornado']},
   {id: 'ice', name: 'ICE', bg: 'bg_ice', sky: '#bae0fa', cab: '#4f7da6', hi: '#6c9bc2', lo: '#3c6588', chip: '#a8e2ff', supers: ['snowball', 'blizzard', 'yeti']},
   {id: 'lava', name: 'LAVA', bg: 'bg_lava', sky: '#ff9258', cab: '#8a4d52', hi: '#a8656a', lo: '#6c393e', chip: '#ffa24d', supers: ['magma', 'meteors', 'eruption']},
   {id: 'space', name: 'SPACE', bg: 'bg_space', sky: '#141632', cab: '#4d4284', hi: '#695ca8', lo: '#3a3166', chip: '#c3adff', supers: ['laser', 'hole', 'ufo']},
 ];
-const WAVES_PER_WORLD = 3;
+const WAVES_PER_WORLD = 5;
+const worldOf = n => Math.min(WORLDS.length - 1, Math.floor((Math.max(1, n) - 1) / WAVES_PER_WORLD));   // the world wave n is played in
+const worldOpens = i => i * WAVES_PER_WORLD + 1;                                                       // the wave that first shows world i
 // Super powers won on the wheel, ranked 1 (least cool) to 5 (coolest). COMMON is on every wheel; each world adds three of its own.
 // Every wheel has two wedges of each rank, all drawn the same size. RANK_W weights the pick behind the scenes, so low ranks land more often; nothing on screen shows the odds.
 const SUPER = {
@@ -346,7 +349,7 @@ const sfx = {
 // ---------- state
 let save = {best: 0, tut: 0, start: 0, unl: [1, 0, 0, 0], noAds: false, premium: false, bank: 0, shop: {}, own: {s: {}, m: {}}, off: {}, skin: 'classic'};
 try { const s = JSON.parse(localStorage.getItem('blockshooter.v1') || 'null'); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) {}
-if (!Array.isArray(save.unl) || save.unl.length !== 4) save.unl = [1, 0, 0, 0]; save.unl[0] = 1; if (!(save.start >= 0 && save.start < 4 && save.unl[save.start])) save.start = 0;
+if (!Array.isArray(save.unl) || save.unl.length !== 4) save.unl = [1, 0, 0, 0]; save.unl[0] = 1; save.start = 0;      // every run starts in the first world; an older save may still name another
 if (!(save.bank >= 0)) save.bank = 0; save.bank = Math.floor(save.bank); if (!save.shop || typeof save.shop !== 'object') save.shop = {};
 if (!save.own || typeof save.own !== 'object') save.own = {}; for (const k of ['s', 'm']) if (!save.own[k] || typeof save.own[k] !== 'object') save.own[k] = {};
 if (!save.off || typeof save.off !== 'object') save.off = {}; if (!SKINS.some(k => k.id === save.skin) || !ownsSkin(save.skin)) save.skin = 'classic';
@@ -437,7 +440,7 @@ const AWARDS = [
   {id: 's5', name: 'A x5 streak', coins: 30, n: 5, val: () => save.stat.streak},
   {id: 'p10', name: 'Empty the board 10 times', coins: 40, n: 10, val: () => save.life.perfect},
   {id: 'd7', name: '7 daily stamps', coins: 60, n: 7, val: () => save.life.stamps},
-  {id: 'all', name: 'See all four worlds', coins: 30, n: 4, val: () => save.unl.filter(Boolean).length},
+  {id: 'all', name: 'See all four worlds', coins: 80, n: 4, val: () => save.unl.filter(Boolean).length},
 ];
 const awardState = a => save.awards[a.id] ? 2 : a.val() >= a.n ? 1 : 0;     // 2 claimed, 1 ready to claim, 0 not yet
 const awardsReady = () => AWARDS.filter(a => awardState(a) === 1).length;
@@ -482,7 +485,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 21, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/''/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 22, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -577,14 +580,14 @@ function startRun(mode) {
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
-    supQ: [], sup: null, wheel: null, wheelQ: 0, w0: save.start || 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
+    supQ: [], sup: null, wheel: null, wheelQ: 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
     revived: false, goldVisit: -1, goldQ: 0, turbo: 0, rerolled: false, backPh: 'play', backT: 0,
     first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
     maxRows: 0, perfects: 0, spUsed: 0, wheels: 0, won: 0, boosted: false, boostSeen: false, goalCoins: 0, stamp: null, daily: mode === 'daily', seed: 0,
   };
-  if (run.daily) { run.seed = 'd' + dayKey(); run.w0 = 0; run.first = false; }
+  if (run.daily) { run.seed = 'd' + dayKey(); run.first = false; }
   run.maxHp = run.hp = 100 + 10 * shopLv('hp'); run.ammo = 10 * shopLv('darts');   // shop boosts
-  setWorld(run.w0);
+  setWorld(0);
   if (run.first) { for (const t of FIRST) run.queue.push({t, sp: null}); run.count = FIRST.length; }   // a new player's opening
   else for (let i = 0; i < 3; i++) run.queue.push(makeNext());
   statDay();
@@ -770,7 +773,7 @@ function boardUpdate(dt) {
 // ---------- waves and upgrades
 function startWave() {
   run.wave++; const n = run.wave, list = [];
-  const nw = (run.w0 + Math.floor((n - 1) / WAVES_PER_WORLD)) % WORLDS.length, moved = nw !== wi;
+  const nw = worldOf(n), moved = nw !== wi;
   if (moved) { setWorld(nw); if (!save.unl[nw]) { save.unl[nw] = 1; persist(); } }
   for (const k of seeded('w' + n, () => horde(n, waveBudget(n) + dartTax(run.debt || 0, n), n < 4 ? 0 : n < 6 ? n - 3 : 99))) list.push(k);
   run.debt = 0;
@@ -1073,8 +1076,10 @@ function startWheel() {
   let a1 = -PI / 2 - land; while (a1 < a0 + TAU * 3) a1 += TAU;   // the landing point of the winning wedge stops under the pointer
   run.wheel = {t: 0, set, arcs, idx, a0, a1, last: 0, landed: false, gold}; sfx.card(); run.wheels++;
 }
-// rewarded: once per world, a spin on a wheel that only holds the rank 4 and 5 supers
-const visit = () => Math.floor((run.wave - 1) / WAVES_PER_WORLD);
+// rewarded: once every three waves, a spin on a wheel that only holds the rank 4 and 5 supers. (Three waves was the
+// length of a world when this was set; the worlds are longer now and the offer keeps its own pace.)
+const GOLD_EVERY = 3;
+const visit = () => Math.floor((run.wave - 1) / GOLD_EVERY);
 function goldReady() { return scr === 'play' && ph === 'play' && run.hp > 0 && run.goldVisit !== visit() && !run.goldQ && !run.wheel && run.wheelQ === 0 && ADS.canReward(); }
 function askGold() {
   if (!goldReady() || paused) return; const v = visit();
@@ -1800,10 +1805,10 @@ function drawMenu() {
   { const r = R_SHOP(), cx = r[0] + r[2] / 2; button(r, '', '#ffcf40', 16); dtxt('SHOP', cx, r[1] + 20, 17, OUT); coinLabel('', save.bank, cx - 4, r[1] + 42, 14, OUT); if (awardsReady()) dot(r[0] + r[2] - 8, r[1] + 7); }
   const rp = R_PLAY();
   if (save.best > 0) { spr('ic_star', W / 2 - 52, rp[1] + 79, 18); dtxt('BEST  WAVE ' + save.best, W / 2 + 10, rp[1] + 80, 15, '#ffffff'); }
-  // start world: unlocked by reaching it
+  // the worlds in the order a run goes through them: one that has been reached shows its colour, the others a lock
   for (let i = 0; i < WORLDS.length; i++) {
-    const r = worldRect(i), on = save.unl[i], sel = i === save.start;
-    ctx.fillStyle = on ? (sel ? WORLDS[i].chip : CREAM) : '#8d8fa8'; rr(r[0], r[1], r[2], r[3], 11); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; ctx.stroke();
+    const r = worldRect(i), on = save.unl[i];
+    ctx.fillStyle = on ? WORLDS[i].chip : '#8d8fa8'; rr(r[0], r[1], r[2], r[3], 11); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.stroke();
     if (on) dtxt(WORLDS[i].name, r[0] + r[2] / 2, r[1] + r[3] / 2 + 1, 12.5, OUT);
     else { const lx = r[0] + r[2] / 2, ly = r[1] + r[3] / 2 + 3; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(lx, ly - 5, 5, PI, 0); ctx.stroke(); ctx.fillStyle = OUT; rr(lx - 7.5, ly - 5, 15, 11, 3); ctx.fill(); }
     drawPeek(i);
@@ -1815,7 +1820,7 @@ const PEEK = [{cx: 0.26, yb: 500}, {cx: 0.42, yb: 500}, {cx: 0.72, yb: 500}, {cx
 function peekRect(i) { const r = worldRect(i), y = r[1] + r[3] + 9, h = Math.min(150, H - y - 12); return h >= 84 ? [r[0], y, r[2], h] : null; }
 function drawPeek(i) {
   const r = peekRect(i); if (!r) return;
-  const w = WORLDS[i], on = save.unl[i], sel = i === save.start, artH = r[3] - 32, BG = BGS[w.bg];
+  const w = WORLDS[i], on = save.unl[i], artH = r[3] - 32, BG = BGS[w.bg];
   ctx.save(); rr(r[0], r[1], r[2], r[3], 11); ctx.clip();
   ctx.fillStyle = w.sky; ctx.fillRect(r[0], r[1], r[2], artH);
   if (BG) { const sw = BG.width * 0.375, sh = sw * artH / r[2], P = PEEK[i], sy = Math.max(0, P.yb / 640 * BG.height - sh), sx = clamp(P.cx * BG.width - sw / 2, 0, BG.width - sw); ctx.drawImage(BG, sx, sy, sw, sh, r[0], r[1], r[2], artH); }
@@ -1826,15 +1831,15 @@ function drawPeek(i) {
   w.supers.forEach((k, j) => superIcon(k, r[0] + r[2] / 2 + (j - 1) * 26, r[1] + artH + 16, 18));
   if (!on) {
     ctx.fillStyle = 'rgba(53,53,65,.62)'; ctx.fillRect(r[0], r[1], r[2], r[3]);
-    const lx = r[0] + r[2] / 2, ly = r[1] + artH / 2 - 4, away = (i - save.start + WORLDS.length) % WORLDS.length;
+    const lx = r[0] + r[2] / 2, ly = r[1] + artH / 2 - 4;
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(lx, ly - 6, 6, PI, 0); ctx.stroke(); ctx.fillStyle = '#ffffff'; rr(lx - 9, ly - 6, 18, 13, 3.5); ctx.fill();
-    dtxt('WAVE ' + (away * WAVES_PER_WORLD + 1), lx, ly + 22, 13, '#ffffff');
+    dtxt('WAVE ' + worldOpens(i), lx, ly + 22, 13, '#ffffff');
   }
   ctx.restore();
-  ctx.strokeStyle = OUT; ctx.lineWidth = sel ? 3.5 : 2.5; rr(r[0], r[1], r[2], r[3], 11); ctx.stroke();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(r[0], r[1], r[2], r[3], 11); ctx.stroke();
 }
 const worldRect = i => { const r = R_PLAY(), w = 86, g = 7, x0 = W / 2 - (4 * w + 3 * g) / 2; return [x0 + i * (w + g), r[1] + 96, w, 32]; };
-const R_MENU = () => { const r = R_AGAIN(); return doubleShown() || (run && run.doubled) ? [W / 2 + 36, r[1] + 68, 102, 36] : [W / 2 - 62, r[1] + 68, 124, 36]; };   // WORLDS keeps its place once the coins are doubled
+const R_MENU = () => { const r = R_AGAIN(); return doubleShown() || (run && run.doubled) ? [W / 2 + 36, r[1] + 68, 102, 36] : [W / 2 - 62, r[1] + 68, 124, 36]; };   // MENU keeps its place once the coins are doubled
 // rewarded: the coins of the run that just ended are banked a second time; once a run
 const R_DOUBLE = () => { const r = R_AGAIN(); return [W / 2 - 138, r[1] + 65, 164, 42]; };
 function doubleShown() { return scr === 'over' && run.overT > 0.9 && !run.doubled && run.coins > 0 && ADS.canReward(); }
@@ -1852,7 +1857,7 @@ function drawResult() {
   panel(40, top + 62, W - 80, 30 * rows.length + 18, 16, '#ffffff');
   rows.forEach((r, i) => { const y = top + 62 + 24 + i * 30; spr(r[0], 66, y, 20); txt(r[1], 86, y + 1, 15, '#5b5b6e', 'left'); dtxt(r[2], W - 62, y + 1, 18, OUT, 'right'); });
   if (run.newBest) otxt('NEW BEST!', W / 2, top + 62 + 30 * rows.length + 42, 22, '#ffcf40', OUT, 5);
-  if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('WORLDS', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT);
+  if (run.overT > 0.9) { button(R_AGAIN(), 'PLAY AGAIN', '#ff8a3c', 26); const m = R_MENU(); pill(m[0], m[1], m[2], m[3] - 4, CREAM); dtxt('MENU', m[0] + m[2] / 2, m[1] + (m[3] - 4) / 2 + 1, 15, OUT);
     if (doubleShown()) { const d = R_DOUBLE(); button(d, '', '#ffcf40', 18); spr('ic_coin', d[0] + 22, d[1] + 20, 21); dtxt('2x COINS', d[0] + 76, d[1] + 20.5, 16, OUT); adTag(d[0] + d[2] - 28, d[1] + 20); }
     else if (run.doubled) { const d = R_DOUBLE(); ctx.fillStyle = 'rgba(255,255,255,.16)'; rr(d[0], d[1], d[2], d[3] - 3, 15); ctx.fill(); spr('ic_coin', d[0] + 30, d[1] + 20, 19); dtxt('DOUBLED', d[0] + 92, d[1] + 20.5, 16, '#ffffff'); }
   }
@@ -1944,7 +1949,7 @@ function draw() {
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
   ctx.clearRect(0, 0, W, H); ctx.imageSmoothingQuality = 'high';
   if (!ready) { drawLoading(); return; }
-  if (scr === 'menu' || scr === 'shop') { if (wi !== save.start) setWorld(save.start); drawMenuLane(); if (scr === 'shop') drawShop(); else drawMenu(); drawHUD(); if (statsOpen && scr === 'menu') drawStats(); if (menuPanel && scr === 'menu') drawPanel(); drawAdOverlay(); return; }
+  if (scr === 'menu' || scr === 'shop') { if (wi !== 0) setWorld(0); drawMenuLane(); if (scr === 'shop') drawShop(); else drawMenu(); drawHUD(); if (statsOpen && scr === 'menu') drawStats(); if (menuPanel && scr === 'menu') drawPanel(); drawAdOverlay(); return; }
   drawLane();
   if (scr === 'over' && run.overT > 0.7) drawResult();
   else if (ph === 'revive') drawRevive();
@@ -2098,7 +2103,6 @@ function onDown(p, id) {
     if (hit(p, R_NOADS)) { tapNoAds(); return; }
     if (hit(p, R_SHOP())) { sfx.ui(); scr = 'shop'; return; }
     if (hit(p, R_PLAY())) { sfx.ui(); startRun(); return; }
-    for (let i = 0; i < WORLDS.length; i++) { const pk = peekRect(i); if (save.unl[i] && (hit(p, worldRect(i)) || (pk && hit(p, pk)))) { save.start = i; setWorld(i); persist(); sfx.ui(); } }
     return;
   }
   if (paused) { if (canBuzz() && hit(p, R_BUZZ())) { save.haptic = save.haptic === false; persist(); buzz(25); sfx.ui(); return; } setPaused(false); return; }
@@ -2205,7 +2209,7 @@ window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS,
   get L() { return {H, LT, LB, CELL, ROWS, BX, BY, PX, PW}; }, get snd() { return Object.keys(SND).length; }, get music() { return !!musicNode; },
   get counts() { return {shots: shots.length, parts: parts.length, floats: floats.length, flyers: flyers.length, debris: debris.length}; },
   set manual(v) { manual = v; }, step(dt) { if (!ADS.busy) update(dt); }, draw,
-  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU,
+  get wi() { return wi; }, WORLDS, SUPER, setWorld, worldRect, R_MENU, worldOf, worldOpens, WAVES_PER_WORLD, GOLD_EVERY, startWave,
   COLS, PIECES, UPG, input, startRun, pickCard, tryMove, tryRotate, softStep, hardDrop, fits, cellsOf, cardRect, onDown, onMove, onUp, hurtHero, spawnZombie, R_PLAY, R_AGAIN,
 };
 })();

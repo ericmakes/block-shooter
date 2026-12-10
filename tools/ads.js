@@ -97,7 +97,7 @@ const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FAIL ') + name 
     A.last = performance.now() / 1000 - 100; o.within2min = A.canInterstitial();
     A.last -= 30; o.after2min = A.canInterstitial(); return o; });
   check('interstitial: none in the first minute, none within two minutes of an ad', !r.firstMinute && r.afterMinute && !r.within2min && r.after2min, r);
-  r = await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 30; i++) bs.step(1 / 60); bs.run.wave = 3; bs.pickCard(0); return { busy: bs.ADS.busy, kind: bs.ADS.card && bs.ADS.card.kind, world: bs.wi, wave: bs.run.wave }; });
+  r = await page.evaluate(() => { const bs = window.__bs; for (let i = 0; i < 30; i++) bs.step(1 / 60); bs.run.wave = 5; bs.pickCard(0); return { busy: bs.ADS.busy, kind: bs.ADS.card && bs.ADS.card.kind, world: bs.wi, wave: bs.run.wave }; });
   check('interstitial: plays at a world change', r.busy && r.kind === 'interstitial' && r.world === 1, r);
   await page.shot('h_interstitial_card'); await page.adDone();
   r = await page.evaluate(() => { const bs = window.__bs; return { busy: bs.ADS.busy, can: bs.ADS.canInterstitial() }; });
