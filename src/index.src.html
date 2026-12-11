@@ -265,6 +265,11 @@ const NINJA = {reach: 125, dmg: 160, boss: 170, draw: 0.62, leap: 0.44, cut1: 0.
 const ninjaEnd = () => NINJA.draw + NINJA.leap + NINJA.cut1 + NINJA.cut2 + NINJA.back + NINJA.sheath;
 const RANK_W = [0, 5, 4, 3, 2.5, 2], RANK_COL = ['', '#b9c2d8', '#7be08a', '#6ec8ff', '#b79cff', '#ffcf40'];
 const WHEEL_GAP = 5;   // a new wheel block cannot show up until the fifth shape after the last one was used
+const WHEEL_P = 0.35;  // from then on, the chance that a new shape carries one
+// A heart block: while the shooter is at a fifth of his full health or less, one turns up the way the wheel block does (the same gap
+// of shapes after the last one was used, the same chance a shape, one on screen at a time). Clearing its row gives a fifth of full health back.
+// A jam costs a tenth of full health, taken the moment the board overflows.
+const HEART = 8, HEART_AT = 0.2, HEART_HEAL = 0.2, JAM_LOSS = 0.1;
 // supers that sweep along the lane from the left: speed, reach, damage, knockback, and what they leave behind
 const SWEEP = {
   giant: {sp: 300, w: 40, dmg: 140, kb: 170}, boulder: {sp: 250, w: 36, dmg: 170, kb: 90},
@@ -540,7 +545,7 @@ const wallet = () => (save.bank || 0) + (scr === 'play' && run ? run.coins : 0);
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 32, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 33, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 // On the game's own site the sprite sheets and sounds are asked for with the name of this build's set (?v=...), so a new page
 // never draws from a sheet that an older page left in the browser's cache. On portals, in the app and in tests the names are left alone.
 function asset(p) { try { return ASSET_V && MP.env() === 'prod' ? p + '?v=' + ASSET_V : p; } catch (e) { return p; } }
@@ -662,7 +667,7 @@ function startRun(mode) {
     grid: emptyGrid(), piece: null, queue: [], bag: [], count: 0, spCycle: [], dropT: 0, lockT: 0, lockMoves: 0, clearing: null, holdT: 0.4,
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
-    supQ: [], sup: null, wheel: null, wheelQ: 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0,
+    supQ: [], sup: null, wheel: null, wheelQ: 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0, heartMark: 0, hearts: 0, heartNote: false, hpGhost: null, jamFx: 0,
     revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboAt: -99, note: null, rerolled: false, backPh: 'play', backT: 0,
     first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
     maxRows: 0, perfects: 0, spUsed: 0, wheels: 0, won: 0, boosted: false, boostSeen: false, goalCoins: 0, stamp: null, daily: mode === 'daily', seed: 0,
@@ -697,6 +702,13 @@ function wheelOnScreen() {
   if (run.incoming && run.incoming.sp && run.incoming.sp.k === 9) return true;
   for (const q of run.queue) if (q.sp && q.sp.k === 9) return true;
   for (const row of run.grid) for (const c of row) if (c && c.sp === 9) return true;
+  return false;
+}
+function heartOnScreen() {
+  if (run.piece && run.piece.sp && run.piece.sp.k === HEART) return true;
+  if (run.incoming && run.incoming.sp && run.incoming.sp.k === HEART) return true;
+  for (const q of run.queue) if (q.sp && q.sp.k === HEART) return true;
+  for (const row of run.grid) for (const c of row) if (c && c.sp === HEART) return true;
   return false;
 }
 // A new player's first run opens with three fixed shapes that fill the bottom row: bar of five, bar of three, single.
@@ -740,7 +752,11 @@ function makeNext0() {
   const kind = needHelp() ? kindPick() : -1, t = kind >= 0 ? kind : run.bag.pop(), nc = PIECES[t].c.length;
   let sp = null;
   if (run.first && run.count === 6 && !wheelOnScreen()) sp = {i: irnd(nc), k: 9};                                           // a new player meets the wheel early
-  else if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && grand() < 0.35) sp = {i: irnd(nc), k: 9};   // a super-spin block, every so often
+  else if (run.hp > 0 && run.hp <= run.maxHp * HEART_AT && run.spawned - run.heartMark >= WHEEL_GAP && !heartOnScreen() && grand() < WHEEL_P) {      // a heart block, on the wheel block's terms, while health is low
+    sp = {i: irnd(nc), k: HEART};
+    if (!run.heartNote) { run.heartNote = true; run.note = {s: 'HEART BLOCK', s2: 'clear its row: +' + Math.round(HEART_HEAL * 100) + '% life', t: 0, life: 3.4}; }
+  }
+  else if (run.spawned - run.wheelMark >= WHEEL_GAP && !wheelOnScreen() && grand() < WHEEL_P) sp = {i: irnd(nc), k: 9};   // a super-spin block, every so often
   else if (run.count % 3 === 0) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: irnd(nc), k: run.spCycle.pop()}; }   // every third shape carries special ammo
   // every tee carries a special block, always on its middle block: special ammo unless the wheel block is already on it
   if (t === TEE) { if (!sp) { if (!run.spCycle.length) run.spCycle = shuffle([1, 2, 3]); sp = {i: TEE_CORE, k: run.spCycle.pop()}; } else sp.i = TEE_CORE; }
@@ -817,7 +833,7 @@ function finishClear() {
   buzz(perfect ? [20, 30, 20] : 12 + 8 * n);
   for (const r of rows) {
     const y = BY + r * CELL + CELL / 2;
-    for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp === 9) { run.wheelQ++; stars(BX + c * CELL + CELL / 2, y, 6, 240, 16); } else if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
+    for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell && cell.sp === 9) { run.wheelQ++; stars(BX + c * CELL + CELL / 2, y, 6, 240, 16); } else if (cell && cell.sp === HEART) heartPay(BX + c * CELL + CELL / 2, y); else if (cell && cell.sp) for (let j = 0; j < run.lucky; j++) flyers.push({k: 'sp', sp: cell.sp, x0: BX + c * CELL + CELL / 2, y0: y, x1: tx + 30, y1: ty - 44, t: -0.1 - j * 0.12, dur: 0.6}); }
   }
   for (let i = 0; i < total; i++) { const r = rows[i % n]; flyers.push({k: 'dart', x0: BX + rnd(0.5, COLS - 0.5) * CELL, y0: BY + r * CELL + CELL / 2, x1: tx, y1: ty, t: -k * 0.022, dur: 0.42 + rnd(0, 0.12)}); k++; }
   const top = rows[0];
@@ -829,15 +845,22 @@ function finishClear() {
   for (const r of rows) { run.grid.splice(r, 1); run.grid.unshift(new Array(COLS).fill(null)); }
   // no new shape here: boardUpdate brings the next one down once the volley is spent
 }
-// the board overflowed: the blaster jams, the stack crumbles, the shooter takes a knock
+// the heart block's row is cleared: a fifth of full health back, at once
+function heartPay(x, y) {
+  const from = run.hp / run.maxHp, d = Math.max(0, Math.min(run.maxHp - run.hp, Math.ceil(run.maxHp * HEART_HEAL)));
+  run.heartMark = run.spawned; run.hearts++; run.hp += d; run.hpGhost = {from, t: 0, up: true}; bump.hp = 1; sfx.heal(); stars(x, y, 6, 240, 16); stars(hero.x + 4, hero.y - 40, 5, 150, 12);
+  floats.push({s: '+' + d, icon: 'ic_heart', x: hero.x + 6, y: hero.y - 84, t: 0, life: 1.3, col: '#7be08a', size: 24, rise: 24});
+}
+// the board overflowed: the blaster jams, the stack crumbles, the shooter loses a tenth of his full health there and then
 function jam() {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const cell = run.grid[r][c]; if (cell) debris.push({s: 'blk_grey', x: BX + c * CELL + CELL / 2, y: BY + r * CELL + CELL / 2, vx: rnd(-70, 70), vy: rnd(-260, -60), rot: 0, vr: rnd(-5, 5), t: -rnd(0, 0.12)}); }
   if (run.grid.some(r => r.some(c => c && c.sp === 9))) run.wheelMark = run.spawned;   // a wheel block lost in the jam counts as used
+  if (run.grid.some(r => r.some(c => c && c.sp === HEART))) run.heartMark = run.spawned;   // and so does a heart block
   run.jams = (run.jams || 0) + 1; run.streak = 0; run.miss = 0; buzz([50, 40, 50]); run.grid = emptyGrid(); run.holdT = 0.9; run.dropT = 0; run.lockT = 0;
   if (run.piece) { const at = spawnAt(run.piece.t); run.piece.x = at.x; run.piece.y = at.y; run.piece.rot = 0; }
   else spawnPieceQuiet();
-  sfx.jam(); setBanner('JAMMED!', '#ff7a59', 1.1); if (!CALM) shake = 8;
-  hurtHero(20);
+  sfx.jam(); setBanner('JAMMED!', '#ff7a59', 1.7, 'board full: -' + Math.round(JAM_LOSS * 100) + '% life'); if (!CALM) shake = 8;
+  hurtHero(Math.max(1, Math.ceil(run.maxHp * JAM_LOSS)), true);
 }
 function spawnPieceQuiet() { run.spawned++; const nx = run.queue.shift(); run.incoming = nx; run.queue.push(makeNext()); run.incoming = null; const at = spawnAt(nx.t); run.piece = {t: nx.t, rot: 0, x: at.x, y: at.y, sp: nx.sp}; }
 function boardUpdate(dt) {
@@ -890,11 +913,11 @@ function horde(n, budget, brutes) {
 // How much tougher zombies are in wave n, how many come, and how much tougher its boss is. Up to EASE_FROM the first curve;
 // from there to the last wave a gentler one; after the last wave it steepens again. The numbers were set with the bot (one
 // shape every 2.4 s, 6% stray placements, 2,000 runs a setting): a run with no boosts bought reaches wave 20 of 20 at the
-// median and finishes about 32 times in 100; with every boost bought it finishes 45 times in 100; with
-// Turbo Mode alone 61 in 100, with everything 71 in 100 (measured on the ten-shape set, after the cup left, with the tee, the four zombie
-// classes, the gentler fall speed and Ninja Strike on the wheel; the eleven-shape set on the curve before this one gave 33, 44, 63 and 72). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
+// median and finishes about 34 times in 100; with every boost bought it finishes 43 times in 100; with
+// Turbo Mode alone 61 in 100, with everything 68 in 100 (measured with a jam costing a tenth of full health and heart blocks in play;
+// before those two, on 3% health a wave, the same bot gave 32, 45, 61 and 71, and with them on that curve 37 with no boosts bought). Bosses stay the places where runs end: 0.92, 1.12, 1.32 and 1.52
 // times a boss's strength at waves 5, 10, 15 and 20.
-let EASE_FROM = 4, LATE_HP = 1.03, LATE_N = 0.85, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
+let EASE_FROM = 4, LATE_HP = 1.035, LATE_N = 0.85, BOSS_STEP = 0.6, LATE_BOSS = 0.2, FINAL_X = 1;
 const waveHp0 = n => (1 + 0.08 * (n - 1)) * Math.pow(1.04, n - 1);
 const waveHp = n => n <= EASE_FROM ? waveHp0(n) : waveHp0(EASE_FROM) * Math.pow(LATE_HP, Math.min(n, END_WAVE) - EASE_FROM) * Math.pow(1.08, Math.max(0, n - END_WAVE));
 const waveBudget = n => 3.5 + 1.7 * Math.min(n, EASE_FROM) + LATE_N * Math.max(0, Math.min(n, END_WAVE) - EASE_FROM) + 1.7 * Math.max(0, n - END_WAVE);
@@ -972,7 +995,7 @@ function askReroll() {
 }
 
 // ---------- effects
-function setBanner(s, col, life) { run.banner = {s, col, t: 0, life}; }
+function setBanner(s, col, life, s2) { run.banner = {s, col, t: 0, life, s2}; }
 function stars(x, y, n, sp, size, spread) {
   for (let i = 0; i < n; i++) { const a = rnd(-PI, 0); parts.push({name: 'fx_star', x: x + rnd(-1, 1) * (spread || 4), y: y + rnd(-4, 4), vx: Math.cos(a) * sp * rnd(0.5, 1), vy: Math.sin(a) * sp * rnd(0.6, 1), g: 620, rot: rnd(0, TAU), vr: rnd(-9, 9), t: 0, life: rnd(0.35, 0.6), size}); }
 }
@@ -995,6 +1018,8 @@ function fxUpdate(dt) {
   for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.t += dt; if (d.t < 0) continue; d.vy += 1400 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; if (d.y > H + 40) debris.splice(i, 1); }
   if (!run) return;
   if (run.banner) { run.banner.t += dt; if (run.banner.t >= run.banner.life) run.banner = null; }
+  if (run.hpGhost) { run.hpGhost.t += dt; if (run.hpGhost.t >= 0.9) run.hpGhost = null; }
+  if (run.jamFx > 0) run.jamFx -= dt;
   if (run.note) { run.note.t += dt; if (run.note.t >= run.note.life) run.note = null; }
   for (let i = flyers.length - 1; i >= 0; i--) {
     const f = flyers[i]; f.t += dt;
@@ -1009,10 +1034,12 @@ function fxUpdate(dt) {
 }
 
 // ---------- combat
-function hurtHero(d) {
+function hurtHero(d, big) {      // big: a jam. The loss is spelt out: a large number over him, the lost stretch of the bar lit before it drains, a red flash
   if (scr !== 'play' || run.hp <= 0) return;
-  run.hp = Math.max(0, run.hp - d); run.hurtT = 0.3; bump.hp = 1; buzz(30); if (!CALM) shake = Math.max(shake, 5);
-  floats.push({s: '-' + d, icon: 'ic_heart', x: hero.x + 4, y: hero.y - 84, t: 0, life: 0.7, col: '#ff8a8a', size: 16, rise: 16});
+  const from = run.hp / run.maxHp;
+  run.hp = Math.max(0, run.hp - d); run.hurtT = big ? 0.7 : 0.3; bump.hp = 1; buzz(30); if (!CALM) shake = Math.max(shake, 5);
+  if (big) { run.hpGhost = {from, t: 0}; run.jamFx = 0.45; play('hurt', 0.8); }
+  floats.push({s: '-' + d, icon: 'ic_heart', x: hero.x + (big ? 6 : 4), y: hero.y - 84, t: 0, life: big ? 1.4 : 0.7, col: big ? '#ff5a5a' : '#ff8a8a', size: big ? 26 : 16, rise: big ? 24 : 16});
   if (run.hp <= 0) { if (!run.revived && ADS.canReward()) openRevive(); else endRun(); }
 }
 // rewarded: one revive per run, offered when the shooter runs out of health; it lapses by itself after a few seconds
@@ -1590,7 +1617,10 @@ function drawHeroPills() {
   ctx.save(); ctx.translate(x + w / 2, y + 7); ctx.scale(s, s); ctx.translate(-(x + w / 2), -(y + 7));
   ctx.fillStyle = OUT; rr(x - 1.5, y - 1.5, w + 3, 17, 8.5); ctx.fill();
   ctx.fillStyle = '#5d5d70'; rr(x, y, w, 14, 7); ctx.fill();
+  const g = run.hpGhost, gu = g ? g.t / 0.9 : 0;
+  if (g && !g.up && g.from > f) { const k = gu < 0.45 ? 1 : 1 - (gu - 0.45) / 0.55; ctx.fillStyle = '#ffffff'; rr(x, y, Math.max(14, w * (f + (g.from - f) * k)), 14, 7); ctx.fill(); }      // what a jam took stays lit, then drains
   if (f > 0) { ctx.fillStyle = f > 0.5 ? '#5ad16e' : f > 0.25 ? '#ffb23c' : '#ff6b6b'; rr(x, y, Math.max(14, w * f), 14, 7); ctx.fill(); }
+  if (g && g.up && f > 0) { ctx.globalAlpha = 0.75 * (1 - gu); ctx.fillStyle = '#ffffff'; rr(x, y, Math.max(14, w * f), 14, 7); ctx.fill(); ctx.globalAlpha = 1; }      // a heart block: the bar flashes as it fills
   spr('ic_heart', x + 1, y + 7, 17);
   otxt(String(Math.ceil(run.hp)), x + w / 2 + 5, y + 7.5, 12, '#ffffff', OUT, 3);
   ctx.restore();
@@ -1667,7 +1697,8 @@ function ninjaHero(s) {
   const o = run.hurtT > 0 ? {wash: ['#ff5a5a', Math.min(0.5, run.hurtT * 1.8)]} : {};
   const put = (f, x, y, rot, alpha) => {      // a pose at a place; a turned pose turns about its middle, not its feet
     const name = F(f), sc = heroScale(name); ctx.save(); if (alpha != null) ctx.globalAlpha = alpha;
-    if (rot) { ctx.translate(x, y - 24); ctx.rotate(rot); chr(name, 0, 24, sc, o); } else chr(name, x, y, sc, o);
+    if (rot) { ctx.translate(x, y - 24); ctx.rotate(rot); chr(name, 0, 24, sc, o); if (wi === 3 && alpha == null) { const hp = headAt(name, 0, 24); helmet(hp[0], hp[1], 17); } }
+    else { chr(name, x, y, sc, o); if (wi === 3 && alpha == null) { const hp = headAt(name, x, y); helmet(hp[0], hp[1], 17); } }      // in Space the helmet stays on, turning with him
     ctx.restore();
   };
   let x = hero.x, y = gy, rot = 0, f = 5, air = null;
@@ -1727,7 +1758,8 @@ function katanaIcon(x, y, s) {      // the wheel's picture of the Ninja Strike: 
 }
 function drawSuper(s) {
   const k = s.k, fy = hero.y;
-  if (k === 'giant') { shadow(s.x, fy + 6, 50); chr('hero_shoot' + (Math.floor(s.t * 12) % 4), s.x, fy + 8 - (CALM ? 0 : Math.abs(Math.sin(s.t * 14)) * 10), 190 / DATA.hero.height); }
+  if (k === 'giant') { const gf = 'hero_shoot' + (Math.floor(s.t * 12) % 4), gy2 = fy + 8 - (CALM ? 0 : Math.abs(Math.sin(s.t * 14)) * 10), gs = 190 / DATA.hero.height; shadow(s.x, fy + 6, 50); chr(gf, s.x, gy2, gs);
+    if (wi === 3) { const h = DATA.heads && DATA.heads[gf]; if (h) helmet(s.x + h[0] * gs, gy2 + h[1] * gs, 17 * 190 / 74); } }      // the giant wears one in Space as well
   else if (k === 'boulder') { shadow(s.x, fy + 4, 34); spr('sp_rock', s.x, fy - 26, 86, {rot: s.t * 7}); }
   else if (k === 'snowball') { const r = 30 + Math.min(16, s.t * 12); shadow(s.x, fy + 4, r); drawSnowball(s.x, fy - r + 6, r, s.t); }
   else if (k === 'magma') sprH('sp_magma', s.x - 22, LB - 62 + (CALM ? 0 : Math.sin(s.t * 12) * 2), 100);
@@ -1779,6 +1811,7 @@ function drawWheel() {
 const PREV_CELL = 13;
 function drawCell(cell, x, y, s) {
   if (cell.sp === 9) { spr('blk_white', x + s / 2, y + s / 2, s + 1); drawWheelIcon(x + s / 2, y + s / 2, s * 0.34, CALM ? 0 : time * 2.5); }
+  else if (cell.sp === HEART) { spr('blk_white', x + s / 2, y + s / 2, s + 1); sprH('ic_heart', x + s / 2, y + s / 2, s * 0.74 * (CALM ? 1 : 1 + 0.09 * Math.sin(time * 6))); }
   else if (cell.sp) { spr('blk_white', x + s / 2, y + s / 2, s + 1); sprH(SPECIAL[cell.sp].icon, x + s / 2, y + s / 2 + (CALM ? 0 : Math.sin(time * 5 + x * 0.1) * s * 0.03), s * 0.7); }
   else spr(cell.s, x + s / 2, y + s / 2, s + 1);
 }
@@ -2006,6 +2039,7 @@ function drawHint() {
   items.forEach((it, i) => { const x = cx + (i - 1) * (w / 3 - 4); dtxt(it[0], x, y + 30, 17, OUT); txt(it[1], x, y + 55, 12, '#7b7b92'); });
 }
 function drawFx() {
+  if (run && run.jamFx > 0 && !CALM) { ctx.fillStyle = 'rgba(255,48,48,' + 0.32 * Math.min(1, run.jamFx / 0.45) + ')'; ctx.fillRect(0, 0, W, H); }      // a jam: the whole screen flashes red
   for (const f of flyers) {
     if (f.t < 0) continue; const u = ease(clamp(f.t / f.dur, 0, 1));
     const mx = (f.x0 + f.x1) / 2 + (f.x0 < f.x1 ? -40 : 40), my = Math.min(f.y0, f.y1) - 30;
@@ -2028,6 +2062,7 @@ function drawFx() {
   if (run && run.banner) {
     const b = run.banner, u = b.t / b.life, s = u < 0.1 ? 0.6 + u / 0.1 * 0.5 : u < 0.16 ? 1.1 - (u - 0.1) / 0.06 * 0.1 : 1;
     otxt(b.s, W / 2, LT + 34, 30 * s, b.col, OUT, 7);
+    if (b.s2) otxt(b.s2, W / 2, LT + 61, 15, '#ffffff', OUT, 4.5);      // what it cost, under the word
   }
   if (run && run.note && scr === 'play') {      // under the wave banner: the class that has just joined, and its trick
     const b = run.note, a = clamp(Math.min(b.t / 0.25, (b.life - b.t) / 0.4), 0, 1);
@@ -2533,7 +2568,7 @@ requestAnimationFrame(frame);
 window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS, goalsFill, goalsTick, goalCoins, goalDef, awardState, awardsReady, claimAward, awardRect, tabName, STAMP_COINS, dailyDone, startDaily, dayKey,
   SPIN_PRIZES, SPIN_T, spinLeft, spinCan, spinGo, spinTick, spinAngle, R_QUICK, R_PANEL, R_PANELGO, R_PANELX, R_WINGO, R_WINEND, winKeep, R_BOOST, boostShown, askBoost, R_BUZZ, canBuzz, buzz, waveHp, waveBudget, bossX, seeded, makeNext, quickOn,
   setPaused, openDraft, wallet, quitRun, R_HOME, get homeArm() { return homeArm; }, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
-  get MP() { return MP; }, BUILD, ASSET_V, asset, UPD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
+  get MP() { return MP; }, HEART, HEART_AT, HEART_HEAL, JAM_LOSS, WHEEL_P, heartOnScreen, heartPay, jam, BUILD, ASSET_V, asset, UPD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
   STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
