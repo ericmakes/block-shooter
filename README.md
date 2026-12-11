@@ -108,6 +108,8 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 |---|---|
 | `site/` | The deployed game: `index.html` plus `assets/` (atlas, the dance sheet `dance.png`, lane background, fonts, sounds). Netlify publishes this folder. |
 | `src/index.src.html` | The source page. `tools/build_html.py` injects `site/assets/frames.json` into it to make `site/index.html`. |
+| `site/version.json` | Written by `tools/build_html.py` with the page: the build number and the version of the sprite sheets (a hash of their contents). A page on the game's own site reads it, never from cache, to learn that a newer build is live. |
+| `tools/update.js` | Headless Chrome checks of that: off on other hosts, one request at boot, no reload during a run, one reload per newer build, and a real reload of an old page under the live host name. |
 | `tools/build_assets.py` | Builds the sprite atlas, the dance sheet (a 256-colour image, loaded after the game is up), one sheet per extra skin (`skin_<id>.png`, loaded when that skin is first worn), lane background, sound set and `provenance.json` from the asset packs. |
 | `tools/make_skins.py` | Writes one render job per extra skin from `render/skins.json`: the shooter's frames and the dance frames on another character of the pack. |
 | `tools/test.js`, `worlds.js`, `ads.js`, `incentives.js`, `classes.js`, `ninja.js`, `wallet.js`, `flick.js`, `keys.js` | Headless Chrome checks: screenshots, balance bots, every super and world, the ad adapter, touch gestures, keyboard. |
@@ -176,6 +178,17 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 
 `render/drive.js` serves the folder above `render/` (or `RENDER_ROOT`), which must also hold the asset packs.
 
+## Old pages and new files
+
+Netlify makes browsers re-check every file, but a tab left open for days, or a page a phone brings back from its own store, is not re-checked: it keeps its old script and frame table and can fetch today's sprite sheets. That is how a build 21 page drew the shooter in pieces while he danced, once the dance sheet had changed in build 27. From build 32:
+
+1. `site/version.json` names the live build. On the game's own site the page asks for it (uncached) at boot, on coming back to the front and each time the menu opens, at most once a minute.
+2. If a newer build is live the page reloads itself: at once on the menu, at PLAY AGAIN on the results screen, never during a run (a run that has only just opened, with nothing placed, is not protected). One reload per newer build, remembered for the tab, so a slow CDN cannot loop it.
+3. Sheets, backdrops and sounds are requested as `name?v=<version of the set>`, so a new page never reuses a sheet an older page left in the cache.
+4. On portals, in YouTube Playables, in the app and on any other host none of this runs; file names are left as they are.
+
+Pages of builds before 32 cannot update themselves: they need one reload by hand.
+
 ## Versions (by commit)
 
 1. Real-time version: blocks and zombies both run in real time; darts are stored in a clip.
@@ -209,3 +222,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 29. Analytics switched on: the Mixpanel project token is set (US residency). Nothing else changes in play.
 30. The pause screen sits on a solid card over a darker background, so the boost cards behind it cannot be read through the words; every wedge of the daily wheel carries a coin next to its amount.
 31. One wallet in the top bar (bank plus this run) and the boost refresh paid from it; HOME on the pause screen, in two taps.
+32. A page checks which build is live (`site/version.json`) at boot, when it comes back to the front and when the menu opens, and reloads itself once outside a run when a newer one is; on the game's own site sheets, backdrops and sounds are asked for with the version of their set (`?v=`). An old page left open no longer draws new sheets with an old frame table.

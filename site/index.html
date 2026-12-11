@@ -329,7 +329,7 @@ function decodeOne(n) {
 function preloadAudio() {
   if (typeof fetch === 'undefined') return;
   for (const n of SND_LIST) {
-    try { fetch('assets/audio/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { RAW[n] = b; decodeOne(n); } }).catch(() => {}); } catch (e) {}
+    try { fetch(asset('assets/audio/' + n + '.mp3')).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) { RAW[n] = b; decodeOne(n); } }).catch(() => {}); } catch (e) {}
   }
 }
 function startMusic() {
@@ -540,7 +540,33 @@ const wallet = () => (save.bank || 0) + (scr === 'play' && run ? run.coins : 0);
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 31, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 32, ASSET_V = /*AV*/'6c8954972c'/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+// On the game's own site the sprite sheets and sounds are asked for with the name of this build's set (?v=...), so a new page
+// never draws from a sheet that an older page left in the browser's cache. On portals, in the app and in tests the names are left alone.
+function asset(p) { try { return ASSET_V && MP.env() === 'prod' ? p + '?v=' + ASSET_V : p; } catch (e) { return p; } }
+// The other way round, a page can be older than the site: a tab left open for days, or one the browser brings back from its own
+// store, draws today's sheets with an old frame table (the shooter came out in pieces while he danced). On the game's own site the
+// page asks which build is live (version.json, never cached) when it boots, when it comes back to the front and when the menu
+// opens, and reloads itself once for each newer build, never in the middle of a run.
+const UPD = {
+  live: 0, at: -1e9, busy: false,
+  on() { try { return MP.env() === 'prod' && typeof fetch !== 'undefined'; } catch (e) { return false; } },
+  stale() { return this.live > BUILD; },
+  check(force) {
+    if (!this.on() || this.busy || (!force && now() - this.at < 60)) return Promise.resolve(this.stale());
+    this.busy = true; this.at = now();
+    return fetch('version.json?t=' + Date.now(), {cache: 'no-store', credentials: 'omit'}).then(r => r.ok ? r.json() : null)
+      .then(v => { this.busy = false; if (v && +v.build > 0) this.live = +v.build; this.apply(); return this.stale(); }, () => { this.busy = false; return this.stale(); });
+  },
+  apply() {
+    if (!this.stale() || (scr === 'play' && !(run && run.t < 5 && !run.placed))) return false;      // a run under way is left alone (one that has only just opened is not)
+    let done = 0; try { done = +sessionStorage.getItem('bs.upd') || 0; } catch (e) { return false; }
+    if (done >= this.live) return false;                                                            // tried for this build already: a slow CDN must not loop the page
+    try { sessionStorage.setItem('bs.upd', String(this.live)); } catch (e) { return false; }
+    persist(); this.reload(); return true;
+  },
+  reload() { try { location.reload(); } catch (e) {} },
+};
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -626,6 +652,7 @@ const P_COIN = {x: 222, y: 25};
 
 function emptyGrid() { const g = []; for (let r = 0; r < ROWS; r++) g.push(new Array(COLS).fill(null)); return g; }
 function startRun(mode) {
+  if (UPD.stale() && UPD.apply()) return;      // a newer build is live: the page reloads instead of starting a run on old files
   goalsFill();
   layoutLocked = false; layout(); layoutLocked = true;
   zombies = []; shots = []; parts = []; floats = []; flyers = []; coinsFx = []; booms = []; debris = [];
@@ -1323,10 +1350,10 @@ function loadImage(src) {
   return new Promise(res => { if (typeof Image === 'undefined') { res(null); return; } const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
 }
 function loadAssets() {
-  const jobs = [loadImage('assets/atlas.png').then(im => { ATLAS = im; }), ].concat(WORLDS.map(w => loadImage('assets/' + w.bg + '.png').then(im => { BGS[w.bg] = im; })));
+  const jobs = [loadImage(asset('assets/atlas.png')).then(im => { ATLAS = im; }), ].concat(WORLDS.map(w => loadImage(asset('assets/' + w.bg + '.png')).then(im => { BGS[w.bg] = im; })));
   try { if (document.fonts && document.fonts.load) { jobs.push(document.fonts.load('20px "Lilita One"').catch(() => {})); jobs.push(document.fonts.load('600 14px "Fredoka"').catch(() => {})); } } catch (e) {}
   // the dance frames are on a sheet of their own, fetched once the game is up; until it lands he stands and waits
-  const more = () => { ready = true; needSkin(save.skin); loadImage('assets/dance.png').then(im => { ATLAS2 = im; }); };
+  const more = () => { ready = true; needSkin(save.skin); loadImage(asset('assets/dance.png')).then(im => { ATLAS2 = im; }); };
   Promise.all(jobs).then(more, more);
   preloadAudio();
 }
@@ -1350,7 +1377,7 @@ function sheetOf(f) { return f[6] ? ATLAS2 : ATLAS; }      // a seventh number m
 const SKIN_IMG = {};                                       // skin id -> its sheet once fetched (null while on the way)
 function needSkin(id) {
   if (id === 'classic' || id in SKIN_IMG || !(DATA.skins || {})[id]) return;
-  SKIN_IMG[id] = null; loadImage('assets/skin_' + id + '.png').then(im => { if (im) SKIN_IMG[id] = im; else delete SKIN_IMG[id]; });
+  SKIN_IMG[id] = null; loadImage(asset('assets/skin_' + id + '.png')).then(im => { if (im) SKIN_IMG[id] = im; else delete SKIN_IMG[id]; });
 }
 // frame and sheet for a shooter frame in a skin (the worn one unless given); the standard frame until that skin's sheet is in
 function heroArt(name, skin) {
@@ -2475,16 +2502,17 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { const k = e.key; if (k === 'ArrowLeft' || k === 'a') input.left = false; else if (k === 'ArrowRight' || k === 'd') input.right = false; else if (k === 'ArrowDown' || k === 's') input.down = false; });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (scr === 'play') paused = true; if (ac) { try { ac.suspend(); } catch (e) {} } persist(); MP.flush(); }
-  else if (!paused && ac) { try { ac.resume(); } catch (e) {} }
+  else { if (!paused && ac) { try { ac.resume(); } catch (e) {} } UPD.check(); }
 });
 
 // ---------- boot
-let last = 0;
+let last = 0, updScr = '';
 function frame(ts) {
   const dt = last ? Math.min(0.034, Math.max(0, (ts - last) / 1000)) : 0; last = ts;
   safeTick(ts);
   if (!manual) { ADS.tick(dt); MP.tick(dt); }
   if (ready && !booted) { booted = true; MP.load(); MP.track('Session Start', {new_player: isNew()}); MP.flush(); if (isNew() && !manual && scr === 'menu') startRun(); }      // a new player goes straight into a run
+  if (scr !== updScr) { updScr = scr; if (scr === 'menu' && booted && !UPD.apply()) UPD.check(); }      // each time the menu opens: reload if a newer build is known, else ask
   if (!paused && !ADS.busy && ready && !manual) update(dt);
   draw();
   const yt = ADS.yt(); if (yt) { try { if (!ytFirst) { ytFirst = true; yt.game.firstFrameReady(); } if (ready && !ytReady) { ytReady = true; yt.game.gameReady(); } } catch (e) {} }
@@ -2499,12 +2527,13 @@ function playablesBoot() {
 }
 playablesBoot();
 loadAssets();
+UPD.check(true);
 requestAnimationFrame(frame);
 
 window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS, goalsFill, goalsTick, goalCoins, goalDef, awardState, awardsReady, claimAward, awardRect, tabName, STAMP_COINS, dailyDone, startDaily, dayKey,
   SPIN_PRIZES, SPIN_T, spinLeft, spinCan, spinGo, spinTick, spinAngle, R_QUICK, R_PANEL, R_PANELGO, R_PANELX, R_WINGO, R_WINEND, winKeep, R_BOOST, boostShown, askBoost, R_BUZZ, canBuzz, buzz, waveHp, waveBudget, bossX, seeded, makeNext, quickOn,
   setPaused, openDraft, wallet, quitRun, R_HOME, get homeArm() { return homeArm; }, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
-  get MP() { return MP; }, BUILD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
+  get MP() { return MP; }, BUILD, ASSET_V, asset, UPD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,
   STREAK_GRACE, STREAK_CAP, get PERFECT_DARTS() { return PERFECT_DARTS; }, set PERFECT_DARTS(v) { PERFECT_DARTS = v; }, get STREAK_STEP() { return STREAK_STEP; }, set STREAK_STEP(v) { STREAK_STEP = v; }, get STREAK_TAX() { return STREAK_TAX; }, set STREAK_TAX(v) { STREAK_TAX = v; },
