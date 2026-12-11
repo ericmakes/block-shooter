@@ -159,7 +159,7 @@ const ALLOWED = new Set(['token', 'distinct_id', '$device_id', 'time', '$insert_
   const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
   const tag = re2 => re2.test(html);
   check('head: preview card tags and icons', tag(/<meta property="og:title" content="Block Shooter">/) && tag(/<meta property="og:image" content="https:\/\/[^"]+\/og\.png">/) && tag(/<meta name="twitter:card" content="summary_large_image">/) && tag(/<link rel="apple-touch-icon" href="apple-touch-icon\.png">/) && tag(/<link rel="icon" type="image\/png" sizes="192x192" href="icon-192\.png">/));
-  check('token slot in the build is empty', /const MP_TOKEN = \/\*MP\*\/''\/\*MP\*\//.test(html));
+  check('token slot in the build holds nothing or one project token (32 hex characters)', /const MP_TOKEN = \/\*MP\*\/'([0-9a-f]{32})?'\/\*MP\*\//.test(html));
 
   await browser.close(); srv.close();
   console.log('console errors:', errs.length ? errs.slice(0, 6) : 'none');

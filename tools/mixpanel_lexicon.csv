@@ -1,0 +1,79 @@
+Entity Type,Entity Name,Entity Display Name,Entity Description,Event Volume,Event Query Volume,Event Tags,Event Hidden,Event Dropped,Property Name,Property Display Name,Property Description,Property Volume,Property Query Volume,Property Type,Property Example Values,Property Hidden,Property Dropped,Property Required,Property Sensitive
+event,Session Start,,The game was opened. One per visit.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,new_player,,True on a player's first ever visit,0,0,boolean,true,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,build,,Build number of the game that sent the event,0,0,number,29,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,env,,"Where the game ran: prod = the live site, app = the iOS or Android wrapper, other = anywhere else (test pages)",0,0,string,prod,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,host,,Host name of the page that sent the event,0,0,string,block-shooter-game.netlify.app,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,platform,,"web, ios, android or app",0,0,string,web,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,lang,,"Browser language, first five characters",0,0,string,en-AU,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,in_app,,"True inside an in-app browser (Facebook, Instagram, Line, WeChat)",0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,runs,,Runs this player had started when the event was sent,0,0,number,12,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,days,,Days this player has played on,0,0,number,3,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,best,,Best wave this player has reached,0,0,number,14,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,bank,,Coins in the player's bank,0,0,number,850,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,premium,,Premium owned,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,no_ads,,Remove ads owned,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,mp_lib,,"Sender library, always bs (the game's own adapter)",0,0,string,bs,FALSE,FALSE,FALSE,FALSE
+event,Run Start,,A run began.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,mode,,normal or daily,0,0,string,normal,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,run_no,,This player's run number,0,0,number,13,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,first,,True for a new player's scripted first run,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,hp_lv,,"Tough Vest level owned, 0 to 5",0,0,number,2,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,darts_lv,,"Full Pockets level owned, 0 to 5",0,0,number,1,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,bonus_lv,,"Wave Bonus level owned, 0 to 5",0,0,number,0,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,turbo_owned,,Turbo Mode owned,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,skin,,Skin worn,0,0,string,classic,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,world,,World the run starts in: 0 Backyard,0,0,number,0,FALSE,FALSE,FALSE,FALSE
+event,Run End,,"A run ended, by defeat or by clearing wave 20.",0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,mode,,normal or daily,0,0,string,normal,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,run_no,,This player's run number,0,0,number,13,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wave,,"Wave reached when the run ended, 1 to 20 and beyond",0,0,number,17,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,won,,True when wave 20 was cleared in this run,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,alive,,True when the shooter still had health at the end,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,secs,,Length of the run in seconds,0,0,number,640,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,kills,,Zombies stopped,0,0,number,250,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,rows,,Rows cleared,0,0,number,55,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,placed,,Shapes placed,0,0,number,160,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,coins,,Coins earned from zombies in the run,0,0,number,410,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,goal_coins,,Coins earned from goals in the run,0,0,number,30,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,streak_best,,Longest clear streak,0,0,number,9,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,perfects,,Times the board was cleared completely,0,0,number,1,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,max_rows,,Most rows cleared by one shape,0,0,number,3,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wheels,,Super-spin wheels spun,0,0,number,4,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,sp_used,,"Special shots fired (bomb, fireball, freeze)",0,0,number,12,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,revived,,True when a revive was used,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,boosted,,True when the start boost was taken,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,turbo_owned,,Turbo Mode owned,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,new_best,,True when the run set a new best wave,0,0,boolean,true,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,first,,True for a new player's scripted first run,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,world,,"World the run ended in: 0 Backyard, 1 Ice, 2 Lava, 3 Space",0,0,number,3,FALSE,FALSE,FALSE,FALSE
+event,Win,,Wave 20 was cleared: the run was finished.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,secs,,Seconds taken to reach the end,0,0,number,660,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wins,,This player's total wins,0,0,number,1,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,mode,,normal or daily,0,0,string,normal,FALSE,FALSE,FALSE,FALSE
+event,Ad Offer,,A rewarded-ad button was shown. Counted once per run for each placement.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,placement,,"Which offer: revive, golden-spin, new-cards, double-coins, daily-spin, start-boost, free-coins, keep-card",0,0,string,revive,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wave,,"Wave under way, 0 on the menu",0,0,number,12,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,ad_free,,True when the player owns Remove ads or Premium,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,provider,,"Ad source: playables, bridge, test or none",0,0,string,bridge,FALSE,FALSE,FALSE,FALSE
+event,Ad Taken,,"A rewarded offer was taken and the reward given: the ad was watched to the end, or skipped for players who own Remove ads or Premium. Also sent when a between-runs ad is shown (placement interstitial).",0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,placement,,"Which offer: revive, golden-spin, new-cards, double-coins, daily-spin, start-boost, free-coins, keep-card",0,0,string,revive,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wave,,"Wave under way, 0 on the menu",0,0,number,12,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,ad_free,,True when the player owns Remove ads or Premium,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,provider,,"Ad source: playables, bridge, test or none",0,0,string,bridge,FALSE,FALSE,FALSE,FALSE
+event,Shop Buy,,Something was bought with coins in the shop.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,kind,,"boost, skin or move",0,0,string,skin,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,item,,"What was bought: boost id, skin id or move name",0,0,string,violet,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,level,,"Level bought (boosts 1 to 5, otherwise 1)",0,0,number,1,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,price,,Coins paid,0,0,number,300,FALSE,FALSE,FALSE,FALSE
+event,Goal Done,,A goal was completed.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,goal,,Goal id,0,0,string,k,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,target,,Goal target,0,0,number,50,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,coins,,Coins paid out,0,0,number,,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,wave,,Wave under way,0,0,number,9,FALSE,FALSE,FALSE,FALSE
+event,Award Claim,,An award was claimed on the awards tab.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,award,,Award id,0,0,string,w10,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,coins,,Coins paid out,0,0,number,40,FALSE,FALSE,FALSE,FALSE
+event,Daily Spin,,The daily wheel was spun.,0,0,,FALSE,FALSE,,,,,,,,,,,
+,,,,,,,,,prize,,Coins won,0,0,number,50,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,spin_no,,"Spin number that day: 1 free, 2 by rewarded ad",0,0,number,1,FALSE,FALSE,FALSE,FALSE

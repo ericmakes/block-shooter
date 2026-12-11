@@ -80,11 +80,12 @@ Inside Playables the page also calls `firstFrameReady()` and `gameReady()` and f
 
 ## Analytics
 
-- Off until a Mixpanel project token is put between the two `/*MP*/` marks of `MP_TOKEN` in `src/index.src.html` and the page is rebuilt. A project token is meant to be public: it only lets a client send events.
+- On from build 29: the project token sits between the two `/*MP*/` marks of `MP_TOKEN` in `src/index.src.html` (empty marks switch analytics off again after a rebuild). A project token is meant to be public: it only lets a client send events.
+- The project's data dictionary (the ten events and their properties, with descriptions) is `tools/mixpanel_lexicon.csv`, in the format Mixpanel's Lexicon imports. The project's board filters every report to `env` `prod` or `app`, so test pages do not count.
 - What is sent: anonymous, run-level events to Mixpanel's `/track` endpoint. `Session Start`, `Run Start`, `Run End` (wave reached, won or not, time, counts), `Win`, `Ad Offer` (once a run for each placement) and `Ad Taken`, `Shop Buy`, `Goal Done`, `Award Claim`, `Daily Spin`. Every event carries a random id kept in the save, the build number, the host, `env` (`prod` on the live host, `app` in a wrapper, `other` elsewhere), the kind of operating system, screen size, language, and the player's lifetime counters. Nothing personal is read.
 - Never sent: without a token, from localhost, to headless browsers and link-preview fetchers, inside YouTube Playables (outside calls are not allowed there), when the browser sends Global Privacy Control or Do Not Track, or after `BlockShooter.setTracking(false)`.
 - Events wait in a queue of their own in localStorage (`blockshooter.mpq`), go out in batches of up to 40 at boot, at the end of a run, when the page is hidden and every 15 seconds, and are kept through play without a connection for up to five days, the endpoint's limit. A failed call is tried again with a growing wait; after four failures, or a 4xx answer, the batch is let go.
-- A project with EU data residency needs `MP_HOST` set to `https://api-eu.mixpanel.com`.
+- The project has US data residency, which is what `MP_HOST` points at. A project with EU data residency needs `MP_HOST` set to `https://api-eu.mixpanel.com`.
 - `site/privacy.html` says what is collected. It has not been reviewed by a lawyer.
 - Not checked against the real service: the request format follows Mixpanel's reference and the checks answer every call themselves.
 
@@ -204,3 +205,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 26. Turbo made unmistakable on screen; four zombie classes (HARD HAT, PLANK, HOTHEAD, BLINKER) joining at waves 7, 9, 12 and 17, costed so that runs end where they did; a gentler fall speed at the start; the build number on the pause and stats screens.
 27. Ninja Strike joins the wheel as a second rank 5 super on every wheel (eleven wedges); Six Seven is the ninth dance move (2,000 coins). The dance sheet grows to 162 frames (nine loops and six katana poses) and each skin sheet to 178. In bot runs the finish rates do not move.
 28. The cup leaves the shape set: ten shapes. The wave curve is set again for the easier set (3% health and 0.85 of a walker a wave from wave 5): about 32 runs in 100 with nothing bought finish (43 on the curve before).
+29. Analytics switched on: the Mixpanel project token is set (US residency). Nothing else changes in play.
