@@ -537,7 +537,7 @@ function persist() { try { localStorage.setItem('blockshooter.v1', JSON.stringif
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 29, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 30, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 const uid = () => { try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} let s = ''; for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16); return s; };
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 8192) o += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(o); };
 const MPT = (() => { try { return window.__mpTest || null; } catch (e) { return null; } })();   // the checks set a token of their own here
@@ -2309,7 +2309,8 @@ function drawPanel() {
     for (let i = 0; i < n; i++) {
       const a0 = -PI / 2 + a + i * seg, top = SPIN_PRIZES[i] === 100;
       ctx.fillStyle = top ? '#ff8a3c' : i % 2 ? '#ffe9a6' : '#ffcf40'; ctx.beginPath(); ctx.moveTo(cx, wy); ctx.arc(cx, wy, R, a0, a0 + seg); ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-      const am = a0 + seg / 2; dtxt(String(SPIN_PRIZES[i]), cx + Math.cos(am) * R * 0.66, wy + Math.sin(am) * R * 0.66 + 1, 15, OUT);
+      const am = a0 + seg / 2;      // a coin towards the rim and the amount inside it, so the wheel says what the numbers are
+      spr('ic_coin', cx + Math.cos(am) * R * 0.8, wy + Math.sin(am) * R * 0.8, 15); dtxt(String(SPIN_PRIZES[i]), cx + Math.cos(am) * R * 0.5, wy + Math.sin(am) * R * 0.5 + 1, 14.5, OUT);
     }
     ctx.strokeStyle = OUT; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, wy, R, 0, PI * 2); ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, wy, 9, 0, PI * 2); ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
     ctx.fillStyle = '#ff5a4f'; ctx.beginPath(); ctx.moveTo(cx - 10, wy - R - 9); ctx.lineTo(cx + 10, wy - R - 9); ctx.lineTo(cx, wy - R + 9); ctx.closePath(); ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
@@ -2358,7 +2359,9 @@ function drawWin() {
 }
 const R_BUZZ = () => [W / 2 - 100, H / 2 + 50, 200, 40];
 function drawPaused() {
-  ctx.fillStyle = 'rgba(53,53,65,.72)'; ctx.fillRect(0, 0, W, H); otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff'); txt('build ' + BUILD, W / 2, H - 16, 11.5, 'rgba(255,255,255,.6)');      // which build this is, for anyone checking they have the latest
+  ctx.fillStyle = 'rgba(40,40,52,.93)'; ctx.fillRect(0, 0, W, H);      // dark enough that the boost cards behind it cannot be read through the words
+  ctx.fillStyle = '#2a2a37'; rr(W / 2 - 150, H / 2 - 64, 300, 240, 18); ctx.fill();      // a solid card behind the words, so nothing shows through them
+  otxt('PAUSED', W / 2, H / 2 - 14, 40, '#ffffff', OUT, 8); txt('tap to carry on', W / 2, H / 2 + 26, 15, '#ffffff'); txt('build ' + BUILD, W / 2, H - 16, 11.5, 'rgba(255,255,255,.6)');      // which build this is, for anyone checking they have the latest
   if (canBuzz()) { const b = R_BUZZ(); pill(b[0], b[1], b[2], b[3] - 4, save.haptic === false ? '#d9dcef' : CREAM); dtxt('VIBRATION: ' + (save.haptic === false ? 'OFF' : 'ON'), W / 2, b[1] + (b[3] - 4) / 2 + 1, 15, OUT); }
   save.goals.forEach((g, i) => { const d = goalDef(g), gy = H / 2 + 112 + i * 22; if (!d) return; ctx.fillStyle = g.done ? '#5ad16e' : 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.arc(W / 2 - 96, gy, 5, 0, PI * 2); ctx.fill(); txt(d.text(g.n) + '   +' + goalCoins(g), W / 2 - 84, gy + 1, 13.5, '#ffffff', 'left'); });
 }
@@ -2487,7 +2490,7 @@ requestAnimationFrame(frame);
 
 window.__bs = { get time() { return time; }, END_WAVE, WIN_COINS, GOALS, AWARDS, goalsFill, goalsTick, goalCoins, goalDef, awardState, awardsReady, claimAward, awardRect, tabName, STAMP_COINS, dailyDone, startDaily, dayKey,
   SPIN_PRIZES, SPIN_T, spinLeft, spinCan, spinGo, spinTick, spinAngle, R_QUICK, R_PANEL, R_PANELGO, R_PANELX, R_WINGO, R_WINEND, winKeep, R_BOOST, boostShown, askBoost, R_BUZZ, canBuzz, buzz, waveHp, waveBudget, bossX, seeded, makeNext, quickOn,
-  setPaused, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
+  setPaused, openDraft, get paused() { return paused; }, get menuPanel() { return menuPanel; }, set menuPanel(v) { menuPanel = v; }, get spin() { return spin; },
   get MP() { return MP; }, BUILD, PROD_HOSTS, NATIVE, insets, resize, get SAFE() { return SAFE; }, get H() { return H; }, get scale() { return scale; },
   get EASE_FROM() { return EASE_FROM; }, set EASE_FROM(v) { EASE_FROM = v; }, get LATE_HP() { return LATE_HP; }, set LATE_HP(v) { LATE_HP = v; }, get LATE_N() { return LATE_N; }, set LATE_N(v) { LATE_N = v; },
   get BOSS_STEP() { return BOSS_STEP; }, set BOSS_STEP(v) { BOSS_STEP = v; }, get LATE_BOSS() { return LATE_BOSS; }, set LATE_BOSS(v) { LATE_BOSS = v; }, get FINAL_X() { return FINAL_X; }, set FINAL_X(v) { FINAL_X = v; }, FIRST, firstTarget, needHelp, bestRows, kindPick, stackRows, SMALL, streakCharge, adTier, AD_GAP, statAd, statDay, isNew, doubleShown, askDouble, R_DOUBLE, R_BEST, drawStats, lockPiece,

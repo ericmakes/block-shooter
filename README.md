@@ -206,3 +206,4 @@ python3 tools/build_assets.py <kenney-root> <renders>/final3d <previous-assets> 
 27. Ninja Strike joins the wheel as a second rank 5 super on every wheel (eleven wedges); Six Seven is the ninth dance move (2,000 coins). The dance sheet grows to 162 frames (nine loops and six katana poses) and each skin sheet to 178. In bot runs the finish rates do not move.
 28. The cup leaves the shape set: ten shapes. The wave curve is set again for the easier set (3% health and 0.85 of a walker a wave from wave 5): about 32 runs in 100 with nothing bought finish (43 on the curve before).
 29. Analytics switched on: the Mixpanel project token is set (US residency). Nothing else changes in play.
+30. The pause screen sits on a solid card over a darker background, so the boost cards behind it cannot be read through the words; every wedge of the daily wheel carries a coin next to its amount.
