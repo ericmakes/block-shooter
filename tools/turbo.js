@@ -1,6 +1,7 @@
 // Usage: node turbo.js <site-dir> <outdir>
 // Build 34: every place that names Turbo says what it is (no waiting: blocks can be dropped while he fires), and the words fit
-// on every screen shape. The words drawn in a frame are read by listening to the canvas's fillText.
+// on every screen shape. Build 35: the words that explain it at the moment it is unlocked are shown the first time a player
+// unlocks it, and not again. The words drawn in a frame are read by listening to the canvas's fillText.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
 const site = path.resolve(process.argv[2]), out = process.argv[3];
@@ -36,9 +37,10 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
     ok(has(r, 'earn it at streak x20') && has(r, 'x13 / 20'), 'past ten the next one is named: streak x20');
 
     // ---- earned
-    r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; run.streak = 10; bs.turboEarn(); const b = run.banner && [run.banner.s, run.banner.s2]; window.steps(0.45); return { b, t: window.frame(), volley: bs.volley(), on: bs.turboOn() }; });
-    ok(r.on && !r.volley && r.b[0] === 'TURBO!' && r.b[1] === 'no waiting this wave' && has(r.t, 'no waiting this wave'), 'earned: the banner over the lane reads TURBO! with "no waiting this wave" under it', r.b);
-    ok(has(r.t, 'NO WAITING') && has(r.t, 'drop blocks while he fires'), 'the slam on the board: TURBO!, NO WAITING, "drop blocks while he fires"');
+    r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; const seen0 = bs.save.turboSeen; run.streak = 10; bs.turboEarn(); const b = run.banner && [run.banner.s, run.banner.s2]; window.steps(0.45); return { b, t: window.frame(), volley: bs.volley(), on: bs.turboOn(), seen0, seen: bs.save.turboSeen, stored: JSON.parse(localStorage.getItem('blockshooter.v1')).turboSeen, tip: run.turboTip }; });
+    ok(!r.seen0 && r.seen === 1 && r.stored === 1 && r.tip === true, 'the first unlock is remembered in the save', { before: r.seen0 || 0, after: r.seen });
+    ok(r.on && !r.volley && r.b[0] === 'TURBO!' && r.b[1] === 'no waiting this wave' && has(r.t, 'no waiting this wave'), 'earned for the first time: the banner over the lane reads TURBO! with "no waiting this wave" under it', r.b);
+    ok(has(r.t, 'TURBO!') && has(r.t, 'NO WAITING') && has(r.t, 'drop blocks while he fires'), 'the slam on the board: TURBO!, NO WAITING, "drop blocks while he fires"');
     ok(has(r.t, 'TURBO  no waiting this wave'), 'the bar across the board: "TURBO  no waiting this wave"');
     ok(!has(r.t, 'TURBO = NO WAITING') && !has(r.t, 'the board waits') && has(r.t, 'x10'), 'the hint and "the board waits" are gone, and the rim shows the bare count');
     await page.shot('2_earned');
@@ -46,16 +48,32 @@ const srv = http.createServer((req, res) => { const p = decodeURIComponent(req.u
     ok(has(r, 'TURBO  no waiting this wave') && !has(r, 'NO WAITING') && !has(r, 'no waiting this wave'), 'two seconds on the slam and the banner are gone; the bar still says it');
     await page.shot('3_on');
 
+    // ---- unlocked again: TURBO! alone, no explainer
+    r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; run.turbo = 0; run.ammo = 14; window.steps(0.2); const wait = window.frame(); run.streak = 20; bs.turboEarn(); const b = run.banner && [run.banner.s, run.banner.s2]; window.steps(0.45); return { wait, b, t: window.frame(), on: bs.turboOn(), tip: run.turboTip, n: window.frame().filter(x => x.s === 'TURBO!').length }; });
+    ok(has(r.wait, 'TURBO = NO WAITING') && has(r.wait, 'earn it at streak x20'), 'Turbo over: the hint under FIRING is back, as before');
+    ok(r.on && r.tip === false && r.b[0] === 'TURBO!' && r.b[1] === undefined && r.n === 2 && !has(r.t, 'NO WAITING') && !has(r.t, 'drop blocks while he fires') && !has(r.t, 'no waiting this wave'), 'unlocked a second time: TURBO! on the banner and the slam, and no explainer', r.b);
+    ok(has(r.t, 'TURBO  no waiting this wave'), 'the bar still reads "TURBO  no waiting this wave"');
+    await page.shot('3b_again');
+    r = await page.evaluate(() => { const bs = window.__bs; bs.startRun(); window.steps(0.5); const run = bs.run; run.streak = 10; bs.turboEarn(); window.steps(0.45); return { t: window.frame(), tip: run.turboTip }; });
+    ok(r.tip === false && has(r.t, 'TURBO!') && !has(r.t, 'NO WAITING') && !has(r.t, 'no waiting this wave'), 'a new run in the same save: still no explainer');
+
     // ---- the shop card
     r = await page.evaluate(() => { const bs = window.__bs; bs.scr = 'shop'; bs.shopTab = 0; window.steps(0.1); const i = bs.SHOP.findIndex(x => x.id === 'turbo'), rc = bs.shopRect(i), t = window.frame().filter(x => x.l >= rc[0] && x.r <= rc[0] + rc[2] + 1 && x.y > rc[1] + 32 && x.y < rc[1] + rc[3] - 38);
       return { desc: bs.SHOP[i].desc(1), lines: t.map(x => x.s) }; });
     ok(r.desc === 'No waiting while he shoots, in every wave' && r.lines.join(' ') === r.desc && r.lines.length === 2, 'the shop card: "No waiting while he shoots, in every wave", on two lines', r.lines);
     await page.shot('4_shop'); await page.close(); }
 
+  // ---- a later visit, with the unlock already in the save: no explainer
+  { const page = await open({ extra: { turboSeen: 1 } });
+    const r = await page.evaluate(() => { const bs = window.__bs, run = bs.run; run.streak = 10; bs.turboEarn(); const b = run.banner && [run.banner.s, run.banner.s2]; window.steps(0.45); return { b, t: window.frame() }; });
+    ok(r.b[0] === 'TURBO!' && r.b[1] === undefined && has(r.t, 'TURBO!') && !has(r.t, 'NO WAITING') && !has(r.t, 'drop blocks while he fires') && has(r.t, 'TURBO  no waiting this wave'), 'a later visit by a player who has unlocked it before: TURBO! alone');
+    await page.close(); }
+
   // ---- Turbo Mode owned: the same words, without "this wave"
   { const page = await open({ extra: { shop: { turbo: 1 } } });
-    const r = await page.evaluate(() => { const bs = window.__bs; const a = (bs.startRun(), window.steps(0.4), window.frame()); bs.run.ammo = 9; window.steps(2.5); return { a, b: window.frame(), volley: bs.volley() }; });
-    ok(has(r.a, 'NO WAITING') && has(r.a, 'drop blocks while he fires') && has(r.a, 'TURBO  no waiting'), 'Turbo Mode owned: the run opens with the slam, and the bar reads "TURBO  no waiting"');
+    const r = await page.evaluate(() => { const bs = window.__bs; const a = window.frame(), seen = bs.save.turboSeen; bs.run.ammo = 9; window.steps(2.5); const b = window.frame(), volley = bs.volley(); bs.startRun(); window.steps(0.5); return { a, b, volley, seen, c: window.frame(), tip: bs.run.turboTip }; });
+    ok(r.seen === 1 && has(r.a, 'TURBO!') && has(r.a, 'NO WAITING') && has(r.a, 'drop blocks while he fires') && has(r.a, 'TURBO  no waiting'), 'Turbo Mode owned, first run: the run opens with the slam and the explainer, and the bar reads "TURBO  no waiting"');
+    ok(r.tip === false && has(r.c, 'TURBO!') && !has(r.c, 'NO WAITING') && !has(r.c, 'drop blocks while he fires') && has(r.c, 'TURBO  no waiting'), 'Turbo Mode owned, the next run: the slam reads TURBO! alone');
     ok(!r.volley && has(r.b, 'TURBO  no waiting') && !has(r.b, 'TURBO  no waiting this wave') && !has(r.b, 'the board waits'), 'it stays for the run: never "this wave", never "the board waits"');
     await page.shot('5_owned'); await page.close(); }
 

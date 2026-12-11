@@ -190,10 +190,13 @@ function tapPremium() {
 const TURBO_STREAK = 10;
 function turboOwned() { return shopLv('turbo') > 0; }
 function turboOn() { return !!run && (turboOwned() || run.turbo > 0); }
+// The words that explain it at the moment it is unlocked ("no waiting this wave" under the banner, NO WAITING and "drop blocks
+// while he fires" on the slam) are shown the first time a player unlocks Turbo, and not again: the save remembers.
+function turboTip() { const first = !save.turboSeen; if (first) { save.turboSeen = 1; persist(); } return first; }
 function turboEarn() {
   if (turboOn()) return;
-  run.turbo = 1; run.turboAt = run.t; play('star', 0.9); play('special', 0.7, 1.4); play('line', 0.7, 1.7);
-  setBanner('TURBO!', '#ffcf40', 1.8, 'no waiting this wave'); buzz([20, 30, 20, 30, 40]); if (!CALM) shake = Math.max(shake, 9);
+  run.turbo = 1; run.turboAt = run.t; run.turboTip = turboTip(); play('star', 0.9); play('special', 0.7, 1.4); play('line', 0.7, 1.7);
+  setBanner('TURBO!', '#ffcf40', run.turboTip ? 1.8 : 1.3, run.turboTip ? 'no waiting this wave' : undefined); buzz([20, 30, 20, 30, 40]); if (!CALM) shake = Math.max(shake, 9);
 }
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
@@ -546,7 +549,7 @@ const wallet = () => (save.bank || 0) + (scr === 'play' && run ? run.coins : 0);
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 34, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 35, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 // On the game's own site the sprite sheets and sounds are asked for with the name of this build's set (?v=...), so a new page
 // never draws from a sheet that an older page left in the browser's cache. On portals, in the app and in tests the names are left alone.
 function asset(p) { try { return ASSET_V && MP.env() === 'prod' ? p + '?v=' + ASSET_V : p; } catch (e) { return p; } }
@@ -669,13 +672,13 @@ function startRun(mode) {
     spawnList: [], spawnT: 0, gap: 3, debt: 0, waveTotal: 0, waveKills: 0, phT: 0, banner: null, cards: [],
     fireT: 0.6, spT: 0, ha: {k: 'idle', t: 0}, hurtT: 0, overT: 0, lines: 0, placed: 0,
     supQ: [], sup: null, wheel: null, wheelQ: 0, spins: 0, shieldT: 0, spawned: 0, wheelMark: 0, heartMark: 0, hearts: 0, heartNote: false, hpGhost: null, jamFx: 0,
-    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboAt: -99, note: null, rerolled: false, backPh: 'play', backT: 0,
+    revived: false, goldVisit: -1, goldQ: 0, turbo: 0, turboAt: -99, turboTip: false, note: null, rerolled: false, backPh: 'play', backT: 0,
     first: !save.tut, streak: 0, miss: 0, streakBest: 0, owe: 0, doubled: false, dblSeen: false, goldSeen: -1,
     maxRows: 0, perfects: 0, spUsed: 0, wheels: 0, won: 0, boosted: false, boostSeen: false, goalCoins: 0, stamp: null, daily: mode === 'daily', seed: 0,
   };
   if (run.daily) { run.seed = 'd' + dayKey(); run.first = false; }
   run.maxHp = run.hp = 100 + 10 * shopLv('hp'); run.ammo = 10 * shopLv('darts');   // shop boosts
-  if (turboOwned()) run.turboAt = 0;      // Turbo Mode: the run opens with the Turbo slam
+  if (turboOwned()) { run.turboAt = 0; run.turboTip = turboTip(); }      // Turbo Mode: the run opens with the Turbo slam
   setWorld(0);
   if (run.first) { for (const t of FIRST) run.queue.push({t, sp: null}); run.count = FIRST.length; }   // a new player's opening
   else for (let i = 0; i < 3; i++) run.queue.push(makeNext());
@@ -1936,7 +1939,7 @@ function turboSlam(bw, bh) {
   for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + a * 1.6, R = Math.max(bw, bh); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(an - 0.07) * R, cy + Math.sin(an - 0.07) * R); ctx.lineTo(cx + Math.cos(an + 0.07) * R, cy + Math.sin(an + 0.07) * R); ctx.closePath(); ctx.fill(); }
   const sc = a < 0.12 ? 2.6 - a / 0.12 * 1.75 : a < 0.22 ? 0.85 + (a - 0.12) / 0.1 * 0.25 : a < 0.3 ? 1.1 - (a - 0.22) / 0.08 * 0.1 : 1;
   ctx.globalAlpha = fade; ctx.translate(cx, cy); ctx.rotate(-0.09); ctx.scale(sc, sc);
-  sprH('ic_bolt', 0, -52, 46); otxt('TURBO!', 0, 4, Math.min(60, bw * 0.215), '#ffcf40', OUT, 11); otxt('NO WAITING', 0, 48, 19, '#ffffff', OUT, 5); otxt('drop blocks while he fires', 0, 69, 12, '#ffffff', OUT, 3.5);
+  sprH('ic_bolt', 0, -52, 46); otxt('TURBO!', 0, 4, Math.min(60, bw * 0.215), '#ffcf40', OUT, 11); if (run.turboTip) { otxt('NO WAITING', 0, 48, 19, '#ffffff', OUT, 5); otxt('drop blocks while he fires', 0, 69, 12, '#ffffff', OUT, 3.5); }
   ctx.restore();
 }
 // Under FIRING, while the board waits: what Turbo is, and how it is earned.
