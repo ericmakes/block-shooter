@@ -47,6 +47,7 @@ event,Run End,,"A run ended, by defeat or by clearing wave 20.",0,0,,FALSE,FALSE
 ,,,,,,,,,new_best,,True when the run set a new best wave,0,0,boolean,true,FALSE,FALSE,FALSE,FALSE
 ,,,,,,,,,first,,True for a new player's scripted first run,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
 ,,,,,,,,,world,,"World the run ended in: 0 Backyard, 1 Ice, 2 Lava, 3 Space",0,0,number,3,FALSE,FALSE,FALSE,FALSE
+,,,,,,,,,quit,,True when the player ended the run with HOME on the pause screen,0,0,boolean,false,FALSE,FALSE,FALSE,FALSE
 event,Win,,Wave 20 was cleared: the run was finished.,0,0,,FALSE,FALSE,,,,,,,,,,,
 ,,,,,,,,,secs,,Seconds taken to reach the end,0,0,number,660,FALSE,FALSE,FALSE,FALSE
 ,,,,,,,,,wins,,This player's total wins,0,0,number,1,FALSE,FALSE,FALSE,FALSE

@@ -14,7 +14,7 @@ const SAVE = '{"tut":1,"bank":5000,"goals":[{"id":"k","n":99999},{"id":"rows","n
 const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
 const ALLOWED = new Set(['token', 'distinct_id', '$device_id', 'time', '$insert_id', 'mp_lib', 'build', 'env', 'host', 'platform', '$os', '$screen_width', '$screen_height', 'lang', 'in_app', 'runs', 'days', 'best', 'bank', 'premium', 'no_ads',
   'new_player', 'mode', 'run_no', 'first', 'hp_lv', 'darts_lv', 'bonus_lv', 'turbo_owned', 'skin', 'world', 'wave', 'won', 'alive', 'secs', 'kills', 'rows', 'placed', 'coins', 'goal_coins', 'streak_best', 'perfects', 'max_rows', 'wheels', 'sp_used',
-  'revived', 'boosted', 'new_best', 'placement', 'ad_free', 'provider', 'kind', 'item', 'level', 'price', 'goal', 'target', 'award', 'prize', 'spin_no', 'wins']);
+  'revived', 'boosted', 'new_best', 'quit', 'placement', 'ad_free', 'provider', 'kind', 'item', 'level', 'price', 'goal', 'target', 'award', 'prize', 'spin_no', 'wins']);
 
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
