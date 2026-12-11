@@ -163,7 +163,7 @@ const SHOP = [
   {id: 'hp', name: 'Tough Vest', icon: 'ic_heart', max: 5, price: [50, 150, 400, 800, 1400], desc: l => 'Start with ' + (100 + 10 * l) + ' health'},
   {id: 'darts', name: 'Full Pockets', icon: 'ic_dart', max: 5, price: [40, 120, 300, 600, 1000], desc: l => 'Start with ' + 10 * l + ' darts'},
   {id: 'bonus', name: 'Wave Bonus', icon: 'ic_coin', max: 5, price: [60, 150, 350, 700, 1200], desc: l => '+' + 2 * l + ' coins for every wave cleared'},
-  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [6000], desc: l => 'Blocks always fall while he shoots'},
+  {id: 'turbo', name: 'Turbo Mode', icon: 'ic_bolt', max: 1, price: [6000], desc: l => 'No waiting while he shoots, in every wave'},
 ];
 const shopLv = id => { const it = SHOP.find(x => x.id === id), l = Math.floor(save.shop[id] || 0); return save.premium ? it.max : clamp(l, 0, it.max); };
 // Premium: one unlock that owns everything in the shop (every skin and move, every boost at full, Turbo Mode, no ads), and
@@ -183,7 +183,8 @@ function tapPremium() {
   if (save.premium) return;
   try { Promise.resolve(ADS.bridge().purchasePremium()).then(ok => { if (ok === true) { setPremium(true); sfx.pick(); } }, () => {}); } catch (e) {}
 }
-// Turbo: while it is on the board does not wait for the blaster, so blocks keep falling while he fires. It is earned in play:
+// Turbo: while it is on the board does not wait for the blaster, so blocks keep falling while he fires. Every place that names
+// it says so in the same two words, NO WAITING: the hint under FIRING, the banner, the slam, the bar and the shop card. It is earned in play:
 // every tenth clear in a row (streak x10, x20 and so on) switches it on until the wave under way is cleared, or, between
 // waves, until the next one is. Turbo Mode from the shop, or Premium, keeps it on always.
 const TURBO_STREAK = 10;
@@ -192,7 +193,7 @@ function turboOn() { return !!run && (turboOwned() || run.turbo > 0); }
 function turboEarn() {
   if (turboOn()) return;
   run.turbo = 1; run.turboAt = run.t; play('star', 0.9); play('special', 0.7, 1.4); play('line', 0.7, 1.7);
-  setBanner('TURBO!', '#ffcf40', 1.3); buzz([20, 30, 20, 30, 40]); if (!CALM) shake = Math.max(shake, 9);
+  setBanner('TURBO!', '#ffcf40', 1.8, 'no waiting this wave'); buzz([20, 30, 20, 30, 40]); if (!CALM) shake = Math.max(shake, 9);
 }
 function buyShop(i) {
   const it = SHOP[i]; if (!it) return false; const lv = shopLv(it.id);
@@ -545,7 +546,7 @@ const wallet = () => (save.bank || 0) + (scr === 'play' && run ? run.coins : 0);
 // string kept in the save: no name, email or advertising id is read. Events wait in a queue of their own in localStorage,
 // so play without a connection is sent later, up to five days back, which is as far as the endpoint accepts.
 // Run-level only: one event a move would use up a free plan's allowance with a small audience.
-const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 33, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
+const MP_TOKEN = /*MP*/'4f97e66375541d93c711a8452b60798e'/*MP*/, MP_HOST = 'https://api.mixpanel.com', BUILD = 34, ASSET_V = /*AV*/''/*AV*/, PROD_HOSTS = ['block-shooter-game.netlify.app'];
 // On the game's own site the sprite sheets and sounds are asked for with the name of this build's set (?v=...), so a new page
 // never draws from a sheet that an older page left in the browser's cache. On portals, in the app and in tests the names are left alone.
 function asset(p) { try { return ASSET_V && MP.env() === 'prod' ? p + '?v=' + ASSET_V : p; } catch (e) { return p; } }
@@ -1834,7 +1835,10 @@ function drawBoard() {
     ctx.save(); if (run.miss > 0) ctx.globalAlpha = 0.55;
     dtxt('STREAK', x0, y0 + 4.5, 10, '#dfe2ff', 'left');
     for (let i = 0; i < STREAK_PIPS; i++) { ctx.fillStyle = i < lit ? '#9be7ff' : 'rgba(255,255,255,.2)'; rr(x0 + 44 + i * 12, y0, 9.5, 8, 3); ctx.fill(); }
-    if (run.streak >= 2) dtxt('x' + run.streak + (turboOn() ? '' : ' / ' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK), x0 + 44 + STREAK_PIPS * 12 + 3, y0 + 4.5, 11, '#9be7ff', 'left');
+    if (run.streak >= 2) {      // the count, what it is counting up to, and a bolt for what waits there
+      const s = 'x' + run.streak + (turboOn() ? '' : ' / ' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK), tx = x0 + 44 + STREAK_PIPS * 12 + 3;
+      dtxt(s, tx, y0 + 4.5, 11, '#9be7ff', 'left'); if (!turboOn()) sprH('ic_bolt', tx + ctx.measureText(s).width + 7, y0 + 4, 12);
+    }
     ctx.restore();
   }
   if (scr === 'play' && save.goals.length) {      // the run's goals, at the other end of the rim: a dot each, lit when met
@@ -1879,7 +1883,7 @@ function drawBoard() {
     let left = run.ammo, sp = run.specials.slice(0, 3); for (const f of flyers) { if (f.k === 'dart') left++; else if (sp.length < 3) sp.push(f.sp); }
     if (left > 0 || sp.length) {
       const cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118), pw = 136;
-      dtxt('FIRING', cx, cy - 42, 17, '#ffffff');
+      dtxt('FIRING', cx, cy - 51, 17, '#ffffff'); dtxt('the board waits', cx, cy - 35, 11.5, '#cfd3ee');
       ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(cx - pw / 2, cy - 22, pw, 54, 16); ctx.fill();
       ctx.fillStyle = CREAM; rr(cx - pw / 2, cy - 26, pw, 54, 16); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
       spr('ic_dart', cx - 38, cy + 1, 19, {rot: 0.5}); dtxt(String(left), cx + 12, cy + 2, Math.round(32 * (1 + bump.ammo * 0.06)), OUT);
@@ -1889,12 +1893,13 @@ function drawBoard() {
   }
   if (scr === 'play' && turboOn()) {      // Turbo is on: a bar across the top of the board
     turboFront(bw, bh);
-    const w = turboOwned() ? 96 : 148, x = BX + bw / 2 - w / 2, y = BY + 7, u = 1, low = false, pz = CALM ? 1 : 1 + 0.07 * Math.sin(time * 9);
+    const lab = turboOwned() ? 'TURBO  no waiting' : 'TURBO  no waiting this wave'; ctx.font = '13px ' + FD;
+    const w = Math.min(bw - 14, Math.ceil(ctx.measureText(lab).width) + 46), x = BX + bw / 2 - w / 2, y = BY + 7, u = 1, low = false, pz = CALM ? 1 : 1 + 0.045 * Math.sin(time * 9);
     ctx.save(); ctx.translate(x + w / 2, y + 12); ctx.scale(pz, pz); ctx.translate(-(x + w / 2), -(y + 12));
     ctx.fillStyle = 'rgba(53,53,65,.35)'; rr(x, y + 3, w, 24, 12); ctx.fill(); ctx.fillStyle = low ? '#ffffff' : CREAM; rr(x, y, w, 24, 12); ctx.fill();
     ctx.save(); rr(x, y, w, 24, 12); ctx.clip(); ctx.fillStyle = '#ffcf40'; ctx.fillRect(x, y, w * u, 24); ctx.restore();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; rr(x, y, w, 24, 12); ctx.stroke();
-    sprH('ic_bolt', x + 16, y + 12, 17); dtxt(turboOwned() ? 'TURBO' : 'TURBO  this wave', x + w / 2 + 8, y + 13, 13, OUT);
+    sprH('ic_bolt', x + 16, y + 12, 17); dtxt(lab, x + w / 2 + 8, y + 13, 13, OUT);
     ctx.restore();
     turboSlam(bw, bh);
   }
@@ -1931,15 +1936,16 @@ function turboSlam(bw, bh) {
   for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + a * 1.6, R = Math.max(bw, bh); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(an - 0.07) * R, cy + Math.sin(an - 0.07) * R); ctx.lineTo(cx + Math.cos(an + 0.07) * R, cy + Math.sin(an + 0.07) * R); ctx.closePath(); ctx.fill(); }
   const sc = a < 0.12 ? 2.6 - a / 0.12 * 1.75 : a < 0.22 ? 0.85 + (a - 0.12) / 0.1 * 0.25 : a < 0.3 ? 1.1 - (a - 0.22) / 0.08 * 0.1 : 1;
   ctx.globalAlpha = fade; ctx.translate(cx, cy); ctx.rotate(-0.09); ctx.scale(sc, sc);
-  sprH('ic_bolt', 0, -52, 46); otxt('TURBO!', 0, 4, Math.min(60, bw * 0.215), '#ffcf40', OUT, 11); otxt('BLOCKS KEEP FALLING', 0, 46, 13.5, '#ffffff', OUT, 4);
+  sprH('ic_bolt', 0, -52, 46); otxt('TURBO!', 0, 4, Math.min(60, bw * 0.215), '#ffcf40', OUT, 11); otxt('NO WAITING', 0, 48, 19, '#ffffff', OUT, 5); otxt('drop blocks while he fires', 0, 69, 12, '#ffffff', OUT, 3.5);
   ctx.restore();
 }
-// Under FIRING, while the board waits: how Turbo is earned.
+// Under FIRING, while the board waits: what Turbo is, and how it is earned.
 function drawTurboHint() {
   if (turboOn() || !(scr === 'play' && (ph === 'play' || ph === 'clear') && run.hp > 0 && !run.wheel && run.wheelQ === 0 && run.goldQ === 0 && !run.clearing && volley())) return;
-  const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118) + 94, w = 172;
-  ctx.globalAlpha = 0.8; ctx.fillStyle = '#d9dcef'; rr(cx - w / 2, cy - 13, w, 26, 13); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
-  sprH('ic_bolt', cx - w / 2 + 16, cy, 15); dtxt('TURBO at streak x' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK, cx + 8, cy + 1, 12, '#5b5b6e'); ctx.globalAlpha = 1;
+  const bw = COLS * CELL, bh = ROWS * CELL, cx = BX + bw / 2, cy = BY + Math.min(bh * 0.3, 118) + 102, w = Math.min(bw - 20, 198), h = 42;
+  ctx.globalAlpha = 0.92; ctx.fillStyle = '#e6e8f6'; rr(cx - w / 2, cy - h / 2, w, h, 15); ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2; ctx.stroke();
+  sprH('ic_bolt', cx - w / 2 + 19, cy, 22); dtxt('TURBO = NO WAITING', cx + 11, cy - 8, 13, '#353541');
+  txt('earn it at streak x' + (Math.floor(run.streak / TURBO_STREAK) + 1) * TURBO_STREAK, cx + 11, cy + 9.5, 11.5, '#5b5b6e'); ctx.globalAlpha = 1;
 }
 function drawSide() {
   const x = PX, y0 = BY - 5, w = PW;
